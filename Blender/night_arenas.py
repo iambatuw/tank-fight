@@ -185,8 +185,8 @@ def caldera():
         box('Reactor ring',4.7*math.cos(angle),4.7*math.sin(angle),.34,1.35,.026,accent,0,i*22.5)
 
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-for name, build, color in [('Aegean',aegean,'199EAC'),('Caldera',caldera,'FFB423')]:
+def render_arena(name, build, color):
+    global rng, blocks, sc, white, accent
     rng = random.Random(909)
     blocks = []
     sc = reset_scene(name)
@@ -205,6 +205,12 @@ for name, build, color in [('Aegean',aegean,'199EAC'),('Caldera',caldera,'FFB423
     sc.render.filepath = str(HERE.parent/'UI-Preview'/('arena-'+name.lower()+'.png'))
     bpy.ops.render.render(write_still=True)
     sc.render.filepath = '//../UI-Preview/arena-'+name.lower()+'.png'
-bpy.data.scenes.remove(bpy.data.scenes['Scene'])
-bpy.context.window.scene = bpy.data.scenes['Aegean']
-bpy.ops.wm.save_as_mainfile(filepath=str(HERE/'NightArenas.blend'),compress=True)
+
+
+if __name__ == '__main__':
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    render_arena('Aegean', aegean, '199EAC')
+    render_arena('Caldera', caldera, 'FFB423')
+    bpy.data.scenes.remove(bpy.data.scenes['Scene'])
+    bpy.context.window.scene = bpy.data.scenes['Aegean']
+    bpy.ops.wm.save_as_mainfile(filepath=str(HERE/'NightArenas.blend'), compress=True)

@@ -1,4 +1,4 @@
-"""Export the two new arenas and verify the resulting FBX geometry in clean scenes."""
+"""Export arena scenes and verify the resulting FBX geometry in clean scenes."""
 import sys
 from pathlib import Path
 
@@ -21,7 +21,9 @@ if not bpy.app.background:
 
 out = HERE / 'FBX'
 expected = {}
-for key in ('Aegean', 'Caldera'):
+for key in [scene.name for scene in bpy.data.scenes]:
+    if not key.isidentifier():
+        raise ValueError('Use simple scene names for FBX exports')
     scene = bpy.data.scenes[key]
     bpy.context.window.scene = scene
     # Blender's object namespace spans scenes. Restore the exact names Unity
