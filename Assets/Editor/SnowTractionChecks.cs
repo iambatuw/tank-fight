@@ -1,0 +1,50 @@
+using System;
+using Tanks.Complete;
+using UnityEngine;
+
+public static class SnowTractionChecks
+{
+    [UnityEditor.MenuItem("Tank Duel/Tests/Check Snow Traction")]
+    public static void Run()
+    {
+        foreach (float speed in new[] { 9f, 11f, 12f, 13f, 16f })
+        {
+            CheckDrive(speed, 0.01f);
+            CheckDrive(speed, 0.02f);
+        }
+        var diagonal = new Vector3(3f, 0f, 4f);
+        Require(SnowTraction.Clip(diagonal, Vector3.left) == Vector3.forward * 4f, "Wall slide");
+        Require(SnowTraction.Clip(diagonal, Vector3.right) == diagonal, "Leaving wall");
+        Require(SnowTraction.Clip(diagonal, Vector3.up) == diagonal, "Ground contact");
+        Debug.Log("Snow traction checks passed.");
+    }
+
+    private static void CheckDrive(float speed, float dt)
+    {
+        var full = Vector3.forward * speed;
+        var velocity = Vector3.zero;
+        for (int i = 0; i < 30; i++)
+            velocity = SnowTraction.Step(velocity, full, speed, dt);
+        Require(velocity == full, "Cruise speed");
+
+        var turn = SnowTraction.Step(full, Vector3.right * speed, speed, dt);
+        Require(turn.x > 0 && turn.z > 0 && turn.magnitude <= speed, "Turn inertia");
+        var coast = SnowTraction.Step(full, Vector3.zero, speed, dt);
+        var brake = SnowTraction.Step(full, -full, speed, dt);
+        Require(brake.z < coast.z && brake.z > 0, "Counter-throttle");
+
+        float distance = 0f;
+        for (int i = 0; i < 50; i++)
+        {
+            velocity = SnowTraction.Step(velocity, Vector3.zero, speed, dt);
+            distance += velocity.z * dt;
+        }
+        Require(velocity == Vector3.zero, "Complete stop");
+        Require(Mathf.Abs(distance / speed - 0.19f) <= dt, "Stopping distance");
+    }
+
+    private static void Require(bool passed, string check)
+    {
+        if (!passed) throw new InvalidOperationException("Snow traction failed - " + check);
+    }
+}

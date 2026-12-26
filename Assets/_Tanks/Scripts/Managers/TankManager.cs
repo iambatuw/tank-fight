@@ -56,6 +56,8 @@ namespace Tanks.Complete
                 m_Movement.m_IsComputerControlled = m_ComputerControlled;
                 m_Movement.m_PlayerNumber = m_PlayerNumber;
                 m_Movement.ControlIndex = ControlIndex;
+                if (m_Instance.scene.name == DuelArenaCatalog.Arctic && !m_Instance.TryGetComponent<SnowTracks>(out _))
+                    m_Instance.AddComponent<SnowTracks>();
             }
             if (m_Shooting != null)
                 m_Shooting.m_IsComputerControlled = m_ComputerControlled;

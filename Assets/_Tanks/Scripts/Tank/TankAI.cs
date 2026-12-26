@@ -766,7 +766,8 @@ namespace Tanks.Complete
             float dt = Time.fixedDeltaTime;
 
             // Throttle builds up and dies off like a player's thumb on the stick.
-            m_Throttle = Mathf.MoveTowards(m_Throttle, m_WantThrottle, dt * 4.5f);
+            m_Throttle = m_Movement.OnSnow ? m_WantThrottle :
+                Mathf.MoveTowards(m_Throttle, m_WantThrottle, dt * 4.5f);
             Vector3 forward = Flat(rb.rotation * Vector3.forward).normalized;
 
             if (m_WantFacing.sqrMagnitude > .01f)
@@ -776,7 +777,13 @@ namespace Tanks.Complete
                 angle = Mathf.Clamp(angle, -step, step);
                 if (Mathf.Abs(angle) > .0001f) rb.MoveRotation(rb.rotation * Quaternion.AngleAxis(angle, Vector3.up));
             }
-            if (Mathf.Abs(m_Throttle) > .001f)
+            if (m_Movement.OnSnow)
+            {
+                // TankMovement runs first and has already assigned this tick's knockback.
+                if (!rb.isKinematic)
+                    rb.linearVelocity += m_Movement.SnowVelocity(forward * (m_Throttle * m_Movement.m_Speed * m_P.Speed));
+            }
+            else if (Mathf.Abs(m_Throttle) > .001f)
                 rb.MovePosition(rb.position + forward * (m_Throttle * m_Movement.m_Speed * m_P.Speed * dt));
         }
 

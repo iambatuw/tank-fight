@@ -38,7 +38,7 @@ Hem iki kişilik düellolarda hem bilgisayara karşı maçlarda **Orman, Çöl, 
 | --- | --- |
 | Kanyon | Katmanlı kızıl duvarlarla çevrili vadi; ortada arasından kuru dere geçen yarık bir mesa, kaya sütunları, alçak kaya setleri, kuru ağaçlar, maden girişi, maden arabaları ve kaktüsler |
 | Liman | Denizle çevrili rıhtım; ortadan geçen yol ve liman ofisi, üst üste konteynerler, forkliftler, beton bariyerler, demiryolu, vinçler ve demirli bir kargo gemisi |
-| Kutup İstasyonu | Buz kayalıkları, modüler üs binaları ve radar kuleleri |
+| Kutup İstasyonu | Buz kayalıkları, modüler üs binaları ve radar kuleleri. Kaynak sürümünde tanklar karda dönerken ve gazı bırakınca kısa süre kayar. Ters yönde gaz vererek daha çabuk durabilirsiniz. Aynı kural botlar için de geçerlidir. |
 
 ![Kanyon](UI-Preview/arena-canyon.png)
 ![Liman](UI-Preview/arena-harbor.png)
