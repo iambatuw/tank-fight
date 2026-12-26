@@ -7,7 +7,7 @@ import bpy, bmesh, os
 PROJECT = r"C:\Users\batuh\My project"
 
 
-def export(scene_name):
+def export(scene_name, output_dir=None):
     sc = bpy.data.scenes[scene_name]
     bpy.context.window.scene = sc
     tmp = bpy.data.collections.new(scene_name + "_Export"); sc.collection.children.link(tmp)
@@ -42,7 +42,9 @@ def export(scene_name):
     for cname in (scene_name + "_Colliders", scene_name + "_Markers"):
         for ob in bpy.data.collections[cname].objects:
             ob.hide_set(False); ob.select_set(True)
-    path = os.path.join(PROJECT, "Assets", "ArenaArt", "Blender", scene_name + ".fbx")
+    directory = output_dir or os.path.join(PROJECT, "Assets", "ArenaArt", "Blender")
+    os.makedirs(directory, exist_ok=True)
+    path = os.path.join(directory, scene_name + ".fbx")
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={'MESH'},
                              apply_unit_scale=True, apply_scale_options='FBX_SCALE_UNITS', bake_space_transform=True,
                              axis_forward='-Z', axis_up='Y', mesh_smooth_type='FACE', use_mesh_modifiers=True,

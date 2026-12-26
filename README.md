@@ -34,6 +34,8 @@ Hem iki kişilik düellolarda hem bilgisayara karşı maçlarda **Orman, Çöl, 
 
 ### Yeni arenalar
 
+[Blender’da hazırlanan Ege ve Kaldera haritalarını inceleyin](Blender/NightArenas.md). Bu iki tasarım henüz oynanabilir sürümde yer almıyor.
+
 | Arena | Oynanış |
 | --- | --- |
 | Kanyon | Katmanlı kızıl duvarlarla çevrili vadi; ortada arasından kuru dere geçen yarık bir mesa, kaya sütunları, alçak kaya setleri, kuru ağaçlar, maden girişi, maden arabaları ve kaktüsler |
