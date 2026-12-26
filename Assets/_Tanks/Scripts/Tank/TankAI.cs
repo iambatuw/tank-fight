@@ -563,9 +563,9 @@ namespace Tanks.Complete
             // where the route goes next
             Vector3 moveDir = Vector3.zero;
             float remaining = 0f;
-            if (m_Path != null && m_Path.corners != null)
+            var corners = m_Path?.corners;
+            if (corners != null)
             {
-                var corners = m_Path.corners;
                 while (m_Corner < corners.Length && FlatDist(pos, corners[m_Corner]) < 1.2f) m_Corner++;
                 if (m_Corner < corners.Length)
                 {
@@ -620,7 +620,9 @@ namespace Tanks.Complete
                     m_WantFacing = moveDir;
                     m_WantThrottle = dot > .75f ? 1f : Mathf.Clamp01((dot - .1f) / .65f);
                 }
-                if (remaining < 2.5f) m_WantThrottle *= Mathf.Lerp(.35f, 1f, remaining / 2.5f);
+                if (m_Movement != null && m_Movement.OnSnow)
+                    m_WantThrottle = SnowTraction.ApproachThrottle(m_WantThrottle, remaining, m_Movement.m_Speed, m_P.Speed);
+                else if (remaining < 2.5f) m_WantThrottle *= Mathf.Lerp(.35f, 1f, remaining / 2.5f);
                 // A shell is about to land on the route: wait for it instead of driving into it.
                 if (Time.time < m_DangerUntil)
                 {

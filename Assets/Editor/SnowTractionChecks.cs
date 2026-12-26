@@ -11,12 +11,32 @@ public static class SnowTractionChecks
         {
             CheckDrive(speed, 0.01f);
             CheckDrive(speed, 0.02f);
+            foreach (float scale in new[] { 0.85f, 1f, 1.05f })
+            foreach (float direction in new[] { -1f, 1f })
+            foreach (float dt in new[] { 0.01f, 0.02f })
+                CheckApproach(speed, scale, direction, dt);
         }
         var diagonal = new Vector3(3f, 0f, 4f);
         Require(SnowTraction.Clip(diagonal, Vector3.left) == Vector3.forward * 4f, "Wall slide");
         Require(SnowTraction.Clip(diagonal, Vector3.right) == diagonal, "Leaving wall");
         Require(SnowTraction.Clip(diagonal, Vector3.up) == diagonal, "Ground contact");
         Debug.Log("Snow traction checks passed.");
+    }
+
+    private static void CheckApproach(float speed, float scale, float direction, float dt)
+    {
+        float remaining = 10f;
+        Vector3 velocity = Vector3.forward * (speed * scale * direction);
+        for (int i = 0; i < 3f / dt; i++)
+        {
+            float throttle = remaining < 1.2f ? 0f :
+                SnowTraction.ApproachThrottle(direction, remaining, speed, scale);
+            Require(throttle * direction >= 0f && Mathf.Abs(throttle) <= 1f, "Throttle bounds");
+            velocity = SnowTraction.Step(velocity, Vector3.forward * (speed * scale * throttle), speed, dt);
+            remaining -= direction * velocity.z * dt;
+        }
+        Require(velocity == Vector3.zero && remaining >= 0f && remaining < 1.2f,
+            $"Bot arrival at speed {speed}, scale {scale}, direction {direction}, dt {dt}");
     }
 
     private static void CheckDrive(float speed, float dt)
