@@ -66,7 +66,6 @@ namespace Tanks.Complete
 
         // perception
         private Transform m_Target;
-        private Rigidbody m_TargetBody;
         private TankShooting m_TargetShooting;
         private TankHealth m_TargetHealth;
         private readonly List<Vector4> m_TargetTrail = new List<Vector4>();   // xyz position, w time
@@ -124,7 +123,10 @@ namespace Tanks.Complete
 
         public void Setup(GameManager manager)
         {
-            m_AllTanks = manager.m_SpawnPoints.Select(e => e.m_Instance).ToArray();
+            // Only the first PlayerCount slots belong to this match. Spare spawns may be empty.
+            m_AllTanks = new GameObject[manager.PlayerCount];
+            for (int i = 0; i < m_AllTanks.Length; i++)
+                m_AllTanks[i] = manager.m_SpawnPoints[i]?.m_Instance;
             ApplyDifficulty(TankDuelData.AIDifficulty);
         }
 
@@ -141,13 +143,18 @@ namespace Tanks.Complete
             m_Goal = Goal.Engage;
             m_Path = null;
             m_PowerUpTarget = null;
-            m_TargetTrail.Clear();
+            SetTarget(null);
             m_JudgedShells.Clear();
+            m_ShellScanTimer = 0f;
+            m_DangerUntil = -1f;
+            m_ShotLead = m_P.Lead;
+            m_OrbitFlipTimer = 0f;
+            m_OrbitSign = 1;
             m_Throttle = m_WantThrottle = 0f;
             m_WantFacing = Vector3.zero;
             m_DodgeTimer = m_UnstuckTimer = m_ShotCooldown = m_Hesitate = m_GoalTimer = m_CoverCooldown = 0f;
             m_PendingDodge = -1f;
-            m_Aiming = m_WantCover = m_EnemyChargeJudged = false;
+            m_Aiming = m_WantCover = false;
             // A short look around before the first move, and nobody fires the instant a round starts.
             m_ThinkTimer = Random.Range(.1f, .3f) + m_P.Reaction;
             m_OpeningDelay = .6f + m_P.Reaction + Random.Range(0f, .4f);
@@ -245,13 +252,19 @@ namespace Tanks.Complete
                     best = tank.transform;
                 }
             }
-            if (best == m_Target) return;
-            m_Target = best;
+            if (best != m_Target) SetTarget(best);
+        }
+
+        private void SetTarget(Transform target)
+        {
+            m_Target = target;
             m_TargetTrail.Clear();
             m_EnemyChargeJudged = false;
-            m_TargetBody = best != null ? best.GetComponent<Rigidbody>() : null;
-            m_TargetShooting = best != null ? best.GetComponent<TankShooting>() : null;
-            m_TargetHealth = best != null ? best.GetComponent<TankHealth>() : null;
+            // Recheck visibility immediately, including after the same tank respawns.
+            m_HasLos = false;
+            m_LosTimer = 0f;
+            m_TargetShooting = target != null ? target.GetComponent<TankShooting>() : null;
+            m_TargetHealth = target != null ? target.GetComponent<TankHealth>() : null;
         }
 
         private Vector3 TrailAt(float time)
@@ -309,7 +322,7 @@ namespace Tanks.Complete
             if (m_TargetShooting != null)
             {
                 if (!m_TargetShooting.IsCharging) m_EnemyChargeJudged = false;
-                else if (!m_EnemyChargeJudged)
+                else if (m_HasLos && !m_EnemyChargeJudged)
                 {
                     Vector3 toMe = Flat(transform.position - m_Target.position);
                     if (toMe.magnitude < m_MaxRange * 1.1f && Vector3.Angle(Flat(m_Target.forward), toMe) < 14f)
