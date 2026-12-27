@@ -274,14 +274,26 @@ namespace Tanks.Complete
             Vector3 d = b - a;
             float len = d.magnitude;
             if (len < .01f) return true;
-            int n = Physics.RaycastNonAlloc(a, d / len, m_Hits, len, ~0, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < n; i++)
+            Vector3 direction = d / len;
+            int count = Physics.RaycastNonAlloc(a, direction, m_Hits, len, ~0, QueryTriggerInteraction.Ignore);
+            if (HasSolidObstacle(m_Hits, count)) return false;
+            if (count < m_Hits.Length) return true;
+
+            // NonAlloc may omit a wall when intersecting many tank colliders.
+            var allHits = Physics.RaycastAll(a, direction, len, ~0, QueryTriggerInteraction.Ignore);
+            return !HasSolidObstacle(allHits, allHits.Length);
+        }
+
+        private static bool HasSolidObstacle(RaycastHit[] hits, int count)
+        {
+            for (int i = 0; i < count; i++)
             {
-                var body = m_Hits[i].collider.attachedRigidbody;
-                if (body != null && body.GetComponent<TankMovement>() != null) continue;
-                return false;
+                var collider = hits[i].collider;
+                if (collider == null) continue;
+                var body = collider.attachedRigidbody;
+                if (body == null || body.GetComponent<TankMovement>() == null) return true;
             }
-            return true;
+            return false;
         }
 
         private void WatchThreats(float dt)
