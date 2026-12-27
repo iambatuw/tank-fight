@@ -4,7 +4,15 @@ using UnityEngine;
 
 public static class SnowTractionChecks
 {
+#if UNITY_EDITOR
     [UnityEditor.MenuItem("Tank Duel/Tests/Check Snow Traction")]
+    private static void RunFromMenu()
+    {
+        Run();
+        Debug.Log("Snow traction checks passed.");
+    }
+#endif
+
     public static void Run()
     {
         foreach (float speed in new[] { 9f, 11f, 12f, 13f, 16f })
@@ -20,7 +28,6 @@ public static class SnowTractionChecks
         Require(SnowTraction.Clip(diagonal, Vector3.left) == Vector3.forward * 4f, "Wall slide");
         Require(SnowTraction.Clip(diagonal, Vector3.right) == diagonal, "Leaving wall");
         Require(SnowTraction.Clip(diagonal, Vector3.up) == diagonal, "Ground contact");
-        Debug.Log("Snow traction checks passed.");
     }
 
     private static void CheckApproach(float speed, float scale, float direction, float dt)

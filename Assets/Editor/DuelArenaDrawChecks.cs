@@ -3,7 +3,15 @@ using System.Collections.Generic;
 
 public static class DuelArenaDrawChecks
 {
+#if UNITY_EDITOR
     [UnityEditor.MenuItem("Tank Duel/Tests/Check Arena Rotation")]
+    private static void RunFromMenu()
+    {
+        Run();
+        UnityEngine.Debug.Log("Arena rotation checks passed.");
+    }
+#endif
+
     public static void Run()
     {
         // Local state only. Never overwrite a developer's or player's saved rotation.
@@ -34,7 +42,6 @@ public static class DuelArenaDrawChecks
         var single = DuelArenaDraw.Plan(count, 3, "1,4", random.Next, i => i == 3).Value;
         Require(single.Index == 3 && single.Remaining == "", "One available arena");
         Require(!DuelArenaDraw.Plan(count, 2, "1,4", random.Next, _ => false).HasValue, "No available arena");
-        UnityEngine.Debug.Log("Arena rotation checks passed.");
     }
 
     private static void Require(bool passed, string name)

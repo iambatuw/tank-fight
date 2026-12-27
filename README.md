@@ -120,6 +120,18 @@ Releases bölümündeki **TankDuellosu-Unity-Projesi.zip**, düzenlenebilir Unit
 
 Diğer sahneler `Duel_Desert`, `Duel_Moon`, `Duel_Canyon`, `Duel_Harbor` ve `Duel_Arctic` arenalarıdır. Windows oyunu oluşturmak için Unity kurulumunda Windows Build Support bulunmalıdır.
 
+### Unity’yi açmadan kontrol et
+
+Depo kökünde .NET 8 SDK ile aşağıdaki komutu çalıştırın.
+
+```sh
+dotnet run --project Tests/TankDuel.Checks.csproj
+```
+
+Komut oyun kodunu güncel kaynaklardan derler. Sahne dosyalarını, iki oyuncunun varsayılan tuşlarını, karda sürüşü, arena sırasını ve maç geçişlerini kontrol eder. Bağımlılık olarak depodaki `Build/TankDuel_Data/Managed` klasörünü okur. Windows oyun dosyalarını ve oyuncu kayıtlarını değiştirmez. Bir kontrol başarısız olursa diğerlerini de çalıştırır ve hata koduyla çıkar.
+
+Unity içinde **Tank Duel → Tests** menüsünden sürüş, arena sırası ve geçiş kontrolleri ayrı ayrı çalıştırılabilir. Fizik, görüntü, ses ve gerçek cihaz girdileri ayrıca Play Mode'da sınanmalıdır.
+
 ## Dosyalar
 
 | Klasör | İçerik |
@@ -130,6 +142,7 @@ Diğer sahneler `Duel_Desert`, `Duel_Moon`, `Duel_Canyon`, `Duel_Harbor` ve `Due
 | `Assets/Scripts` | Menü, kamera, rakip göstergesi ve oyun yönetimi |
 | `Assets/_Tanks` | Tanklar, haritalar, sesler ve temel oyun bileşenleri |
 | `Assets/Editor` | Sahne hazırlama ve derleme araçları |
+| `Tests` | .NET 8 ile çalışan kaynak ve proje kontrolleri |
 | `ProjectSettings`, `Packages` | Unity proje ve paket ayarları |
 | `UI-Preview` | Güncel ekran görüntüleri |
 

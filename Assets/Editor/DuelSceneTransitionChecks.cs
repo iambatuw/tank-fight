@@ -2,7 +2,15 @@ using System;
 
 public static class DuelSceneTransitionChecks
 {
+#if UNITY_EDITOR
     [UnityEditor.MenuItem("Tank Duel/Tests/Check Scene Transitions")]
+    private static void RunFromMenu()
+    {
+        Run();
+        UnityEngine.Debug.Log("Scene transition checks passed.");
+    }
+#endif
+
     public static void Run()
     {
         const string arena = "Duel_Arctic";
@@ -37,7 +45,6 @@ public static class DuelSceneTransitionChecks
 
             Require(DuelSceneTransition.TryBegin(arena, false, () => true), "Return to menu");
             Require(!DuelSceneTransition.ConsumeMatchStart(arena), "Menu load stays in menu");
-            UnityEngine.Debug.Log("Scene transition checks passed.");
         }
         finally
         {
