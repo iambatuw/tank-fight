@@ -11,12 +11,19 @@ public sealed class DuelOpponentMarker : MonoBehaviour
     private RectTransform rect;
     private TextMeshProUGUI label;
     private Image plate;
+    private string left, right, above, below;
 
     public void Configure(Camera camera, Transform target, GameObject matchHud, TMP_FontAsset font, Color color)
     {
         view = camera;
         opponent = target;
         hud = matchHud;
+        // Language is selected in the menu. Build each caption once for this match.
+        string name = TankDuelLocalization.IsTurkish ? "Rakip" : "Opponent";
+        left = "← " + name;
+        right = name + " →";
+        above = "↑ " + name;
+        below = "↓ " + name;
         rect = GetComponent<RectTransform>();
         rect.sizeDelta = new Vector2(168, 50);
         plate = GetComponent<Image>();
@@ -54,16 +61,20 @@ public sealed class DuelOpponentMarker : MonoBehaviour
             TankDuel.Instance.gameManager.IsRoundPlaying;
         Vector3 viewport = visible ? view.WorldToViewportPoint(opponent.position) : Vector3.zero;
         visible &= viewport.x < 0.07f || viewport.x > 0.93f || viewport.y < 0.10f || viewport.y > 0.83f;
-        plate.enabled = label.enabled = visible;
+        if (label.enabled != visible)
+            plate.enabled = label.enabled = visible;
         if (!visible) return;
         Vector2 location = new Vector2(Mathf.Clamp(viewport.x, 0.10f, 0.90f),
             Mathf.Clamp(viewport.y, 0.13f, 0.72f));
-        rect.anchorMin = rect.anchorMax = location;
-        rect.anchoredPosition = Vector2.zero;
-        string name = TankDuelLocalization.IsTurkish ? "Rakip" : "Opponent";
+        if (rect.anchorMin != location)
+        {
+            rect.anchorMin = rect.anchorMax = location;
+            rect.anchoredPosition = Vector2.zero;
+        }
         float x = viewport.x - 0.5f;
         float y = viewport.y - DuelCameraFraming.PlayerScreenHeight;
-        label.text = Mathf.Abs(x) > Mathf.Abs(y) ?
-            (x > 0f ? name + " →" : "← " + name) : (y > 0f ? "↑ " + name : "↓ " + name);
+        string caption = Mathf.Abs(x) > Mathf.Abs(y) ?
+            (x > 0f ? right : left) : (y > 0f ? above : below);
+        if (label.text != caption) label.text = caption;
     }
 }
