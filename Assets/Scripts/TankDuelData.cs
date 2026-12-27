@@ -367,15 +367,19 @@ public static class TankDuelData
 
     public static int SelectBotTank(int difficulty)
     {
+        int tank = PlanBotTank(difficulty);
+        RecordMatchStart(null, tank);
+        return tank;
+    }
+
+    internal static int PlanBotTank(int difficulty)
+    {
         var pool = BotTankPools[Mathf.Clamp(difficulty, 0, 2)];
         int previous = PlayerPrefs.GetInt("TankDuel.LastBotTank", -1);
         int excluded = Array.IndexOf(pool, previous);
         int choice = UnityEngine.Random.Range(0, pool.Length - (excluded >= 0 ? 1 : 0));
         if (excluded >= 0 && choice >= excluded) choice++;
-        int tank = pool[choice];
-        PlayerPrefs.SetInt("TankDuel.LastBotTank", tank);
-        PlayerPrefs.Save();
-        return tank;
+        return pool[choice];
     }
 
     public static int SelectedArena
@@ -386,37 +390,29 @@ public static class TankDuelData
 
     public static int SelectRandomArena(int arenaCount)
     {
-        // Shuffle bag: every arena comes up once, in a fresh random order, before any arena repeats,
-        // and a new bag never opens with the arena that was just played. The bag survives restarts.
-        if (arenaCount < 1) throw new ArgumentOutOfRangeException(nameof(arenaCount));
-        int previous = PlayerPrefs.GetInt("TankDuel.LastRandomArena", -1);
-        var bag = new List<int>();
-        foreach (var part in PlayerPrefs.GetString("TankDuel.ArenaBag", "").Split(','))
+        var draw = PlanArena(arenaCount).Value;
+        RecordMatchStart(draw, -1);
+        return draw.Index;
+    }
+
+    internal static DuelArenaDraw? PlanArena(int arenaCount, Predicate<int> available = null) =>
+        DuelArenaDraw.Plan(arenaCount, PlayerPrefs.GetInt("TankDuel.LastRandomArena", -1),
+            PlayerPrefs.GetString("TankDuel.ArenaBag", ""), UnityEngine.Random.Range, available);
+
+    internal static void RecordMatchStart(DuelArenaDraw? arena, int botTank)
+    {
+        if (botTank >= 0)
+            PlayerPrefs.SetInt("TankDuel.LastBotTank", botTank);
+        if (arena.HasValue)
         {
-            if (int.TryParse(part, out int index) && index >= 0 && index < arenaCount && !bag.Contains(index))
-                bag.Add(index);
+            PlayerPrefs.SetString("TankDuel.ArenaBag", arena.Value.Remaining);
+            PlayerPrefs.SetInt("TankDuel.LastRandomArena", arena.Value.Index);
+            SelectedArena = arena.Value.Index; // Flush the full selection in one save.
         }
-        bag.Remove(previous);
-        if (bag.Count == 0)
+        else if (botTank >= 0)
         {
-            for (int i = 0; i < arenaCount; i++) bag.Add(i);
-            for (int i = bag.Count - 1; i > 0; i--)
-            {
-                int j = UnityEngine.Random.Range(0, i + 1);
-                (bag[i], bag[j]) = (bag[j], bag[i]);
-            }
-            if (bag.Count > 1 && bag[0] == previous)
-            {
-                int j = UnityEngine.Random.Range(1, bag.Count);
-                (bag[0], bag[j]) = (bag[j], bag[0]);
-            }
+            PlayerPrefs.Save();
         }
-        int chosen = bag[0];
-        bag.RemoveAt(0);
-        PlayerPrefs.SetString("TankDuel.ArenaBag", string.Join(",", bag));
-        PlayerPrefs.SetInt("TankDuel.LastRandomArena", chosen);
-        SelectedArena = chosen;
-        return chosen;
     }
 
     public static int DurationIndex

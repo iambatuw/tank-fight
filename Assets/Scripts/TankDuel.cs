@@ -222,20 +222,6 @@ public partial class TankDuel : MonoBehaviour
     private (int left, int right, int round, bool turkish)? displayedScore;
     private readonly (int current, int max)?[] displayedHealth = new (int, int)?[2];
 
-    private int CurrentSceneIndex
-    {
-        get
-        {
-            string sceneName = SceneManager.GetActiveScene().name;
-            for (int i = 0; i < ArenaScenes.Length; i++)
-            {
-                if (sceneName == ArenaScenes[i])
-                    return i;
-            }
-            return 0;
-        }
-    }
-
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void EnsureControllerInScene()
     {
@@ -435,11 +421,11 @@ public partial class TankDuel : MonoBehaviour
         CreateInterface();
         gameManager.MatchCompleted += ShowResult;
 
-        if (DuelSceneTransition.ConsumeMatchStart(gameObject.scene.name))
+        if (DuelSceneTransition.ConsumeMatchStart(gameObject.scene.name, out var arena))
         {
             isStartingMatch = true;
             HideAllMenuPanels();
-            StartCoroutine(StartMatchAfterSceneReady());
+            StartCoroutine(StartMatchAfterSceneReady(arena));
         }
         else if (BotDuel && !botDuelStarted)
         {
@@ -676,10 +662,10 @@ public partial class TankDuel : MonoBehaviour
         }
     }
 
-    private IEnumerator StartMatchAfterSceneReady()
+    private IEnumerator StartMatchAfterSceneReady(DuelArenaDraw? arena = null)
     {
         yield return null;
-        StartMatch();
+        StartMatch(arena);
     }
 
     private void OnDestroy()
@@ -873,19 +859,24 @@ public partial class TankDuel : MonoBehaviour
     {
         if (started || isStartingMatch || DuelSceneTransition.IsLoading ||
             matchSetupPanel == null || !matchSetupPanel.activeInHierarchy) return;
-        isStartingMatch = true;
+        RequestRandomMatch(false);
+    }
 
-        int chosen = TankDuelData.SelectRandomArena(ArenaScenes.Length);
-        if (chosen == CurrentSceneIndex)
+    private void RequestRandomMatch(bool rematch)
+    {
+        int current = Array.IndexOf(ArenaScenes, gameObject.scene.name);
+        var arena = TankDuelData.PlanArena(ArenaScenes.Length,
+            i => (!rematch && i == current) || Application.CanStreamedLevelBeLoaded(ArenaScenes[i]));
+        if (arena.HasValue && !rematch && arena.Value.Index == current)
         {
+            isStartingMatch = true;
             ApplyTankSelection();
             HideAllMenuPanels();
-            StartCoroutine(StartMatchAfterSceneReady());
+            StartCoroutine(StartMatchAfterSceneReady(arena));
         }
-        else
+        else if (!arena.HasValue || !LoadArena(ArenaScenes[arena.Value.Index], arena))
         {
-            if (!LoadArena(ArenaScenes[chosen], true))
-                isStartingMatch = false;
+            ShowToast(UiCopy("Arena yüklenemedi", "Could not load arena"), UiCopy("MAÇ", "MATCH"));
         }
     }
 
@@ -1385,11 +1376,11 @@ public partial class TankDuel : MonoBehaviour
 
     private void CreateResultPanel() => BuildResultPanel();
 
-    private void StartMatch()
+    private void StartMatch(DuelArenaDraw? arena)
     {
         if (started) return;
         if (TankDuelData.AIModeEnabled && botTankIndex < 0)
-            botTankIndex = TankDuelData.SelectBotTank(TankDuelData.AIDifficulty);
+            botTankIndex = TankDuelData.PlanBotTank(TankDuelData.AIDifficulty);
         Time.timeScale = 1f;
 
         CleanNullOverlayCameras();
@@ -1435,6 +1426,7 @@ public partial class TankDuel : MonoBehaviour
         gameManager.StartGame(players);
         if (!gameManager.HasStarted)
         {
+            botTankIndex = -1;
             isStartingMatch = false;
             DuelSceneTransition.Complete(gameObject.scene.name);
             ShowMainMenu();
@@ -1445,6 +1437,7 @@ public partial class TankDuel : MonoBehaviour
 
         started = true;
         DuelSceneTransition.Complete(gameObject.scene.name);
+        TankDuelData.RecordMatchStart(arena, botTankIndex);
         cachedHealth[0] = null;
         cachedHealth[1] = null;
 
@@ -1561,22 +1554,21 @@ public partial class TankDuel : MonoBehaviour
     {
         if (DuelSceneTransition.IsLoading || result == null || !result.activeInHierarchy ||
             gameManager == null || !gameManager.IsMatchOver) return;
-        int chosen = TankDuelData.SelectRandomArena(ArenaScenes.Length);
-        LoadArena(ArenaScenes[chosen], true);
+        RequestRandomMatch(true);
     }
 
     private void ReturnToMenu()
     {
         if (DuelSceneTransition.IsLoading || (!paused && !result.activeInHierarchy)) return;
-        LoadArena(SceneManager.GetActiveScene().name, false);
+        LoadArena(SceneManager.GetActiveScene().name, null);
     }
 
-    private bool LoadArena(string scene, bool play)
+    private bool LoadArena(string scene, DuelArenaDraw? arena)
     {
         try
         {
-            if (!DuelSceneTransition.TryBegin(scene, play,
-                () => SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single) != null))
+            if (!DuelSceneTransition.TryBegin(scene, arena.HasValue,
+                () => SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single) != null, arena))
                 return false;
         }
         catch (Exception error)
