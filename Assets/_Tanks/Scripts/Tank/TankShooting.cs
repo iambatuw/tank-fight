@@ -119,7 +119,7 @@ namespace Tanks.Complete
         }
 
         /// <summary>
-        /// Used by AI to start charging
+        /// Begin a shot for a player or bot, respecting the same cooldown.
         /// </summary>
         public void StartCharging()
         {
@@ -173,7 +173,6 @@ namespace Tanks.Complete
         {
             if (fireAction == null) return;
 
-            // if there is a cooldown timer, decrement it
             // The slider should have a default value of the minimum launch force.
             if (m_AimSlider != null)
                 m_AimSlider.value = m_BaseMinLaunchForce;
@@ -185,20 +184,17 @@ namespace Tanks.Complete
                 m_CurrentLaunchForce = m_MaxLaunchForce;
                 Fire ();
             }
-            // Otherwise, if the fire button has just started being pressed...
-            else if (m_ShotCooldownTimer <= 0 && fireAction.WasPressedThisFrame())
+            // A release followed by a new press in one input update still ends the old shot.
+            else if (m_IsCharging && fireAction.WasReleasedThisFrame())
             {
-                // ... reset the fired flag and reset the launch force.
-                m_Fired = false;
-                m_IsCharging = true;
-                m_CurrentLaunchForce = m_MinLaunchForce;
-
-                // Change the clip to the charging clip and start it playing.
-                if (m_ShootingAudio != null && m_ChargingClip != null)
-                {
-                    m_ShootingAudio.clip = m_ChargingClip;
-                    m_ShootingAudio.Play ();
-                }
+                StopCharging();
+            }
+            else if (fireAction.WasPressedThisFrame())
+            {
+                StartCharging();
+                // A quick tap can begin and end between two rendered frames.
+                if (fireAction.WasReleasedThisFrame() && !fireAction.IsPressed())
+                    StopCharging();
             }
             // Otherwise, if the fire button is being held and the shell hasn't been launched yet...
             else if (fireAction.IsPressed() && m_IsCharging && !m_Fired)
@@ -208,12 +204,6 @@ namespace Tanks.Complete
 
                 if (m_AimSlider != null)
                     m_AimSlider.value = m_CurrentLaunchForce;
-            }
-            // Otherwise, if the fire button is released and the shell hasn't been launched yet...
-            else if (fireAction.WasReleasedThisFrame() && m_IsCharging && !m_Fired)
-            {
-                // ... launch the shell.
-                Fire ();
             }
         }
 
