@@ -88,7 +88,7 @@ def build():
             if abs(i)<=1 or (abs(j)<=1 and abs(i)>=2) or (abs(i) in (10,11) and abs(j)<=9):
                 box('Paving',2*i,2*j,1.96,1.96,.012,arena.rng.choice(paving))
     for sign in (-1,1):
-        pavilion(11*sign,-9*sign)
+        pavilion(14*sign,-9*sign)
         box("Gate island",0,31*sign,15,5,2.4,slate,-2.4)
         gate(0,31*sign)
         for j in range(6):
@@ -100,14 +100,14 @@ def build():
             rock('Shore',sign*36,y,5,7,3.1,slate,y,-2.4)
             if y%10 == 0:
                 cherry(sign*36,y,abs(y)+4)
-        for x,y in [(11*sign,10*sign),(-25*sign,6*sign)]:
+        for x,y in [(14*sign,10*sign),(-25*sign,6*sign)]:
             arena.obstacle('Grove',x,y,5,5,3)
             box('Raised bed',x,y,5,5,.64,slate)
             box('Garden',x,y,4.66,4.66,.14,moss,.64)
             cherry(x,y,int(x))
             for k in (-1,1):
                 lantern(x+1.85*k,y-1.85*k)
-        for x,y,w,d in [(6*sign,19*sign,2,8),(6*sign,1*sign,2,6),(18*sign,-19*sign,8,2)]:
+        for x,y,w,d in [(5*sign,19*sign,2,8),(5*sign,1*sign,2,6),(18*sign,-19*sign,8,2)]:
             arena.obstacle('Screen',x,y,w,d,1.9)
             box('Garden wall',x,y,w,d,1.8,paper)
             box('Wall tiles',x,y,w+.12,d+.12,.23,jade,1.8)

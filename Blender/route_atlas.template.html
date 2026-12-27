@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tank Düellosu · Rota planı</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101923;color:#f3f5ef;font:16px system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:4vw 24px}header,nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:24px}h1{font-size:clamp(26px,4vw,40px);letter-spacing:-.04em;margin:4px 0}
+small{color:#ffbc66;letter-spacing:.16em;font-weight:750}button{font:inherit;color:inherit;cursor:pointer;background:#253442;border:1px solid #425463;border-radius:8px;padding:10px 15px}
+button:hover{border-color:white}button[aria-pressed=true]{color:#101923;background:#ffbc66;border-color:transparent;font-weight:700}
+section{display:grid;grid-template-columns:1fr 310px;gap:28px}svg{width:100%;display:block;border-radius:16px}
+h2{font-size:17px;margin:0 0 12px}aside{padding-top:12px}#starts{margin-bottom:28px}#targets button{width:100%;display:flex;justify-content:space-between;margin-bottom:8px;font-variant-numeric:tabular-nums}
+p,footer{font-size:14px;color:#bdcdd6;line-height:1.6}footer{border-top:1px solid #364655;padding-top:16px;margin-top:20px}
+@media(max-width:800px){section{grid-template-columns:1fr;gap:8px}main{padding:20px 14px}}
+</style>
+<main>
+<header><div><small>TANK DÜELLOSU</small><h1>Rota planı</h1></div><nav id="maps" aria-label="Harita"></nav></header>
+<section>
+<div><svg id="plan" viewBox="-36 -30 72 60" role="img" aria-label="Arena, siperler ve seçili güzergâh"></svg></div>
+<aside><h2>Başlangıç noktası</h2><div id="starts" class="row"></div>
+<h2>Güçlendirme noktası</h2><div id="targets"></div>
+<p aria-live="polite" id="summary"></p>
+<p>Sarı çizgi seçilen yolu, turkuaz artılar güçlendirmeleri gösterir. Koyu bölgeler siperlerin çevresindeki iki metrelik boşluk payıdır.</p>
+</aside>
+</section>
+<footer>FBX çarpışma kutuları üzerinden 0,5 metrelik ızgarada hesaplandı. Tankın dönüş süresi, ivmesi ve diğer araçlar hesaba katılmadı.</footer>
+</main>
+<script>
+const data=/*DATA*/;
+const el=id=>document.getElementById(id);
+const directions=['Batı','Doğu','Güney','Kuzey'];
+const metres=n=>n.toFixed(2).replace('.',',')+' m';
+let map=2,start=0,target=1;
+function choices(id,labels,active,change){
+ const panel=el(id);
+ if(!panel.children.length) labels.forEach((label,i)=>{
+   const b=document.createElement('button');
+   b.onclick=()=>{ change(i); draw(); };
+   panel.append(b);
+ });
+ labels.forEach((label,i)=>{
+   const b=panel.children[i];
+   b.innerHTML=label;
+   b.setAttribute('aria-pressed',i===active);
+ });
+}
+function draw(){
+ const arena=data.maps[map], routes=arena.paths[start], route=routes[target];
+ choices('maps',data.maps.map(m=>m.title),map,i=>map=i);
+ choices('starts',['1','2','3','4'],start,i=>start=i);
+ choices('targets',routes.map((r,i)=>'<span>'+directions[i]+'</span><span>'+metres(r.length)+'</span>'),target,i=>target=i);
+ const near=routes.indexOf(routes.reduce((a,b)=>a.length<b.length?a:b));
+ el('summary').textContent=arena.title+' · '+(start+1)+'. başlangıca en yakın nokta '+directions[near]+' ('+metres(routes[near].length)+').';
+ const svg=el('plan');
+ let shapes='<defs><pattern id="grid" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 5V0H5" fill="none" stroke="#43606b" stroke-width=".12"/></pattern></defs><rect x="-36" y="-30" width="72" height="60" fill="#243c49"/><rect x="-36" y="-30" width="72" height="60" fill="url(#grid)"/>';
+ for(const pad of [2,0]) for(const [l,r,b,t] of arena.boxes){
+   shapes+='<rect x="'+(l-pad)+'" y="'+(-t-pad)+'" width="'+(r-l+2*pad)+'" height="'+(t-b+2*pad)+'" rx=".4" fill="'+(pad?'#172532':'#78919c')+'"/>';
+ }
+ shapes+='<polyline points="'+route.path.map(([x,y])=>[x,-y].join(',')).join(' ')+'" fill="none" stroke="#ffbc66" stroke-width=".55" stroke-linejoin="round"/>';
+ data.starts.forEach(([x,y],i)=>{
+   shapes+='<circle cx="'+x+'" cy="'+(-y)+'" r="1.85" fill="'+(i===start?'#ffbc66':'#dbebf1')+'"/><text x="'+x+'" y="'+(-y+.76)+'" text-anchor="middle" font-size="2.2" font-weight="700" fill="#101923">'+(i+1)+'</text>';
+ });
+ data.supplies.forEach(([x,y],i)=>{
+   shapes+='<g transform="translate('+x+' '+(-y)+')"><circle r="1.65" fill="#101923" stroke="'+(i===target?'#ffbc66':'#51d7c4')+'" stroke-width=".28"/><path d="M-1 0H1M0 -1V1" stroke="#51d7c4" stroke-width=".48"/></g>';
+ });
+ svg.innerHTML=shapes;
+}
+draw();
+</script>
+</html>
