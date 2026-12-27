@@ -32,6 +32,10 @@ Merkezdeki reaktör doğrudan geçişi kapatır. Rayların iki yanındaki dökü
 
 Batı ve doğu güçlendirmeleri aynı pist üzerinde. Hızlı geçiş için pist açık, ancak karşı uçtan görülebiliyor. Terminal binaları ve kargo sıraları çapraz atışları kesiyor. Kuzey ve güney bariyerlerinin arkasından dolaşarak pistten uzak kalabilirsiniz. İki zeplin ve dört türbin saha sınırlarının dışında.
 
+Platformun altındaki taşıyıcı kafesler ve türbin bağlantıları açılı önizlemede görülebilir.
+
+![Gök İskele açılı görünüm](../UI-Preview/arena-skyport-approach.png)
+
 [FBX modelini aç](FBX/Skyport.fbx)
 
 ## Yeniden üretim

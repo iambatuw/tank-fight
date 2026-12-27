@@ -5,6 +5,7 @@ from math import cos, sin, pi
 
 import bpy
 import bmesh
+from mathutils import Vector
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -40,6 +41,24 @@ def airship(x,y,sign):
     box('Keel',x,y-sign*9,.38,4.3,5.4,red,3)
     for d in (-1,1):
         box('Dock',x-sign*6,y+6*d,5,1.2,.8,navy,-1.5)
+
+
+def support_frame():
+    for side in (-1, 1):
+        for x in (-23, 0, 23):
+            box('Truss chord', x, side*26.5, 20.5, .65, .55, navy, -4.8)
+            for offset in (-8, -4, 0, 4, 8):
+                brace = box('Truss brace', x+offset, side*26.5,
+                            .45, .55, 4.9, steel)
+                brace.rotation_euler.y = .69 if offset % 8 else -.69
+                brace.location.z = -4.65
+                box('Rivet plate', x+offset, side*26.87, .66, .16, .7, gold, -4.69)
+        for side_y in (-1, 1):
+            x, y = side*34.7, side_y*21
+            box('Turbine mount', x, y, 9, 3.9, 1.25, navy, -2.45)
+            for offset in (-1.3, 1.3):
+                box('Mount stripe', x, y+offset, 6, .3, .12, gold, -1.2)
+    box('Service hull', 0, 0, 52, 39, 3.25, navy, -5.2)
 
 
 def terminal(x,y):
@@ -85,6 +104,8 @@ def build():
     steel,glass = mat('Steel','809EB0'),mat('Window','167C9D')
     lamp,mist = mat('RunwayLight','8DFBFF',emit=2),mat('Cloud','F3F9FF')
     arena.foundation(steel,navy,mat('Sky','449BDA',emit=.38),basin_z=-20)
+    bpy.data.objects["Basin"].scale = (8, 8, 1)
+    support_frame()
     for s in (-1,1):
         for i in range(9):
             cloud(s*arena.rng.uniform(37,52),i*10-30,arena.rng.uniform(-15,-9),arena.rng.uniform(3,7))
@@ -132,8 +153,31 @@ def build():
             assert obj.location.z == 0 and 0 < obj.dimensions.z < .03, obj.name
 
 
+def render_oblique(scene):
+    camera_data = bpy.data.cameras.new('Approach lens')
+    camera_data.lens = 47
+    camera_data.clip_end = 500
+    camera = bpy.data.objects.new('Approach camera', camera_data)
+    scene.collection.objects.link(camera)
+    camera.location = (82, -112, 72)
+    camera.rotation_euler = (Vector((0, 0, -1.6)) - camera.location).to_track_quat('-Z', 'Y').to_euler()
+    overview = scene.camera
+    path = scene.render.filepath
+    samples = scene.cycles.samples
+    try:
+        scene.camera = camera
+        scene.cycles.samples = 16
+        scene.render.filepath = str(HERE.parent / 'UI-Preview' / 'arena-skyport-approach.png')
+        bpy.ops.render.render(write_still=True)
+    finally:
+        scene.camera = overview
+        scene.cycles.samples = samples
+        scene.render.filepath = path
+
+
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
     arena.render_arena('Skyport',build,'FFAB2B')
+    render_oblique(arena.sc)
     bpy.data.scenes.remove(bpy.data.scenes['Scene'])
     bpy.ops.wm.save_as_mainfile(filepath=str(HERE/'Skyport.blend'),compress=True)
