@@ -68,7 +68,7 @@ namespace Tanks.Complete
         private Transform m_Target;
         private TankShooting m_TargetShooting;
         private TankHealth m_TargetHealth;
-        private readonly List<Vector4> m_TargetTrail = new List<Vector4>();   // xyz position, w time
+        private readonly TargetTrail m_TargetTrail = new TargetTrail();
         private Vector3 m_SeenPos, m_SeenVel;
         private bool m_HasLos;
         private float m_LosTimer, m_ShellScanTimer;
@@ -222,12 +222,9 @@ namespace Tanks.Complete
                 return;
             }
             float now = Time.time;
-            Vector3 p = m_Target.position;
-            m_TargetTrail.Add(new Vector4(p.x, p.y, p.z, now));
-            while (m_TargetTrail.Count > 2 && now - m_TargetTrail[1].w > m_P.Reaction + .8f)
-                m_TargetTrail.RemoveAt(0);
-            m_SeenPos = TrailAt(now - m_P.Reaction);
-            m_SeenVel = Flat(m_SeenPos - TrailAt(now - m_P.Reaction - .45f)) / .45f;
+            m_TargetTrail.Add(m_Target.position, now, m_P.Reaction + .8f);
+            m_SeenPos = m_TargetTrail.At(now - m_P.Reaction);
+            m_SeenVel = Flat(m_SeenPos - m_TargetTrail.At(now - m_P.Reaction - .45f)) / .45f;
 
             m_LosTimer -= dt;
             if (m_LosTimer <= 0f)
@@ -265,19 +262,6 @@ namespace Tanks.Complete
             m_LosTimer = 0f;
             m_TargetShooting = target != null ? target.GetComponent<TankShooting>() : null;
             m_TargetHealth = target != null ? target.GetComponent<TankHealth>() : null;
-        }
-
-        private Vector3 TrailAt(float time)
-        {
-            for (int i = m_TargetTrail.Count - 1; i >= 0; i--)
-            {
-                if (m_TargetTrail[i].w > time) continue;
-                if (i == m_TargetTrail.Count - 1) return m_TargetTrail[i];
-                Vector4 a = m_TargetTrail[i], b = m_TargetTrail[i + 1];
-                float t = Mathf.InverseLerp(a.w, b.w, time);
-                return Vector3.Lerp(a, b, t);
-            }
-            return m_TargetTrail[0];
         }
 
         /// <summary>True when nothing solid but tanks lies between the two hull positions at gun height.</summary>
