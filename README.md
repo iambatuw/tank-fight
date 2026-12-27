@@ -34,7 +34,7 @@ Hem iki kişilik düellolarda hem bilgisayara karşı maçlarda **Orman, Çöl, 
 
 ### Yeni arenalar
 
-[Blender’da hazırlanan Ege, Kaldera, Sakura ve Gök İskele haritalarını inceleyin](Blender/NightArenas.md). Bu dört tasarım henüz oynanabilir sürümde yer almıyor.
+Ege, Kaldera, Sakura, Gök İskele ve Yıldız Saati, Blender’da hazırlanan arena tasarımlarıdır. [Blender dosyaları ve önizlemeler](Blender/NightArenas.md) · [80 güzergâh içeren rota planı](UI-Preview/arena-routes.html)
 
 | Arena | Oynanış |
 | --- | --- |

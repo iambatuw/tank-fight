@@ -1,8 +1,10 @@
 """Read the shipped FBX collision boxes, verify opening balance and draw route plans."""
+import base64
 import heapq
 import json
 import math
 import sys
+import tempfile
 from pathlib import Path
 
 import bpy
@@ -80,6 +82,23 @@ def routes(start, free):
     return result
 
 
+def embedded_preview(name):
+    # Store a reduced copy of the orthographic render so the HTML also works by itself.
+    source = HERE.parent / 'UI-Preview' / ('arena-' + name.lower() + '.png')
+    image = bpy.data.images.load(str(source), check_existing=False)
+    try:
+        assert tuple(image.size) == (1600, 1024), source
+        image.scale(1000, 640)
+        with tempfile.TemporaryDirectory() as folder:
+            preview = Path(folder) / 'preview.webp'
+            image.filepath_raw = str(preview)
+            image.file_format = 'WEBP'
+            image.save()
+            return 'data:image/webp;base64,' + base64.b64encode(preview.read_bytes()).decode('ascii')
+    finally:
+        bpy.data.images.remove(image)
+
+
 def analyze(name, title):
     boxes = read_boxes(name)
     for a,b in zip(SPAWNS[::2], SPAWNS[1::2]):
@@ -95,15 +114,17 @@ def analyze(name, title):
             for a,b in zip(route['path'],route['path'][1:]):
                 assert not any(intersects(a,b,box) for box in obstacles), (a,b)
     print(name, [[route['length'] for route in row] for row in paths])
-    return dict(title=title, boxes=boxes, paths=paths)
+    return dict(title=title, boxes=boxes, paths=paths, preview=embedded_preview(name))
 
 
 if __name__ == '__main__':
     if not bpy.app.background:
         raise RuntimeError('Run in background mode to preserve the active document.')
     maps = [analyze('Aegean','Ege'), analyze('Caldera','Kaldera'), analyze('Sakura','Sakura'),
-            analyze('Skyport','Gök İskele')]
-    data = dict(maps=maps, starts=SPAWNS, supplies=SUPPLIES)
+            analyze('Skyport','Gök İskele'), analyze('Observatory','Yıldız Saati')]
+    # All orthographic previews use game_view(scene, 49) at 55 degrees above the ground.
+    data = dict(maps=maps, starts=SPAWNS, supplies=SUPPLIES,
+                view=dict(width=98, height=98*1024/1600, yScale=math.sin(math.radians(55))))
     template = (HERE/'route_atlas.template.html').read_text(encoding='utf8')
     (HERE.parent/'UI-Preview'/'arena-routes.html').write_text(
         template.replace('/*DATA*/', json.dumps(data, separators=(',',':'))), encoding='utf8')
