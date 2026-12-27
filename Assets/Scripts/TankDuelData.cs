@@ -279,18 +279,6 @@ public static class TankDuelData
         }
     }
 
-    public static bool TrySpendCoins(int amount)
-    {
-        if (amount < 0) return false;
-        if (amount == 0) return true;
-        if (Coins >= amount)
-        {
-            Coins -= amount;
-            return true;
-        }
-        return false;
-    }
-
     public static bool IsTankUnlocked(int index)
     {
         if (index == 0) return true;
@@ -298,13 +286,19 @@ public static class TankDuelData
         return PlayerPrefs.GetInt("TankDuel.UnlockedTank_" + index, 0) == 1;
     }
 
-    public static void UnlockTank(int index)
+    public static bool TryBuyTank(int index)
     {
-        if (index > 0 && index < TankDuel.Archetypes.Length)
-        {
-            PlayerPrefs.SetInt("TankDuel.UnlockedTank_" + index, 1);
-            PlayerPrefs.Save();
-        }
+        if (index < 0 || index >= TankDuel.Archetypes.Length) return false;
+        if (IsTankUnlocked(index)) return true;
+
+        int price = TankDuel.Archetypes[index].price;
+        int balance = Coins;
+        if (price < 0 || balance < price) return false;
+
+        PlayerPrefs.SetInt("TankDuel.Coins", balance - price);
+        PlayerPrefs.SetInt("TankDuel.UnlockedTank_" + index, 1);
+        PlayerPrefs.Save();
+        return true;
     }
 
     public static int Player1TankIndex

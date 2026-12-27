@@ -1289,34 +1289,20 @@ public partial class TankDuel : MonoBehaviour
     {
         if (TankDuelData.AIModeEnabled && currentGaragePlayer == 2) return;
         var arch = Archetypes[inspectedTankIndex];
-        if (!TankDuelData.IsTankUnlocked(inspectedTankIndex))
+        bool wasUnlocked = TankDuelData.IsTankUnlocked(inspectedTankIndex);
+        if (!TankDuelData.TryBuyTank(inspectedTankIndex))
         {
-            if (TankDuelData.Coins < arch.price)
-            {
-                ShowToast(TankDuelLocalization.IsTurkish ?
-                    $"YETERSİZ ALTIN! ({TankDuelData.Coins} / {arch.price} Altın)" :
-                    $"NOT ENOUGH COINS! ({TankDuelData.Coins} / {arch.price})");
-                return;
-            }
-            if (TankDuelData.TrySpendCoins(arch.price))
-            {
-                TankDuelData.UnlockTank(inspectedTankIndex);
-                if (currentGaragePlayer == 1) TankDuelData.Player1TankIndex = inspectedTankIndex;
-                else TankDuelData.Player2TankIndex = inspectedTankIndex;
-                ShowToast($"{arch.GetName()} {TankDuelLocalization.Get("SELECTED")}");
-                UpdateGarageView();
-            }
-            else
-            {
-                ShowToast(TankDuelLocalization.Get("NOT_ENOUGH_COINS"));
-            }
+            ShowToast(TankDuelLocalization.IsTurkish ?
+                $"YETERSİZ ALTIN! ({TankDuelData.Coins} / {arch.price} Altın)" :
+                $"NOT ENOUGH COINS! ({TankDuelData.Coins} / {arch.price})");
+            return;
         }
-        else
-        {
-            if (currentGaragePlayer == 1) TankDuelData.Player1TankIndex = inspectedTankIndex;
-            else TankDuelData.Player2TankIndex = inspectedTankIndex;
-            UpdateGarageView();
-        }
+
+        if (currentGaragePlayer == 1) TankDuelData.Player1TankIndex = inspectedTankIndex;
+        else TankDuelData.Player2TankIndex = inspectedTankIndex;
+        if (!wasUnlocked)
+            ShowToast($"{arch.GetName()} {TankDuelLocalization.Get("SELECTED")}");
+        UpdateGarageView();
     }
 
     private void CreateSettingsPanel() => BuildModernSettings();
