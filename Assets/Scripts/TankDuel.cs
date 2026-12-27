@@ -670,7 +670,12 @@ public partial class TankDuel : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (Instance == this) Instance = null;
+        // A duplicate rejected in Awake never owned the active match's pause state.
+        if (Instance == this)
+        {
+            Instance = null;
+            Time.timeScale = 1f;
+        }
         if (gameManager != null) gameManager.MatchCompleted -= ShowResult;
         ClearGarageVisual();
         if (previewPedestalInstance != null)
@@ -685,7 +690,6 @@ public partial class TankDuel : MonoBehaviour
         }
         if (previewLightingRig != null) Destroy(previewLightingRig);
         ReleaseGaragePreviewCamera();
-        Time.timeScale = 1f;
     }
 
     private void Update()
@@ -711,7 +715,8 @@ public partial class TankDuel : MonoBehaviour
 
         if (!started || gameManager == null) return;
 
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !gameManager.IsMatchOver)
+        // SetPaused blocks new pauses after a win, but an existing pause must still be resumable.
+        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             SetPaused(!paused);
 
         if (hud == null || !hud.activeSelf) return;
