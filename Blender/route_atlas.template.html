@@ -31,7 +31,7 @@ const data=/*DATA*/;
 const el=id=>document.getElementById(id);
 const directions=['Batı','Doğu','Güney','Kuzey'];
 const metres=n=>n.toFixed(2).replace('.',',')+' m';
-let map=2,start=0,target=1;
+let map=data.maps.length-1,start=0,target=1;
 function choices(id,labels,active,change){
  const panel=el(id);
  if(!panel.children.length) labels.forEach((label,i)=>{

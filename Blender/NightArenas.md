@@ -1,6 +1,6 @@
 # Blender arena tasarımları
 
-[Ege ve Kaldera](NightArenas.blend) ile [Sakura](Sakura.blend) mevcut oyundaki başlangıç ve güçlendirme koordinatlarına göre tasarlandı. Unity sahnesi ve oyun içi gezinme ağı henüz doğrulanmadığı için bu haritalar maç sırasına eklenmedi.
+[Ege ve Kaldera](NightArenas.blend), [Sakura](Sakura.blend) ve [Gök İskele](Skyport.blend) mevcut oyundaki başlangıç ve güçlendirme koordinatlarına göre tasarlandı. Unity sahnesi ve oyun içi gezinme ağı henüz doğrulanmadığı için bu haritalar maç sırasına eklenmedi.
 
 ## Ege
 
@@ -26,6 +26,14 @@ Merkezdeki reaktör doğrudan geçişi kapatır. Rayların iki yanındaki dökü
 
 [FBX modelini aç](FBX/Sakura.fbx)
 
+## Gök İskele
+
+![Gök İskele hava terminali](../UI-Preview/arena-skyport.png)
+
+Batı ve doğu güçlendirmeleri aynı pist üzerinde. Hızlı geçiş için pist açık, ancak karşı uçtan görülebiliyor. Terminal binaları ve kargo sıraları çapraz atışları kesiyor. Kuzey ve güney bariyerlerinin arkasından dolaşarak pistten uzak kalabilirsiniz. İki zeplin ve dört türbin saha sınırlarının dışında.
+
+[FBX modelini aç](FBX/Skyport.fbx)
+
 ## Yeniden üretim
 
 Blender 5.3.1 ile proje kökünde çalıştırın. Her çiftin ilk komutu Blender kaynağını ve önizlemeleri oluşturur. İkincisi modelleri FBX olarak kaydeder ve boş sahnelerde tekrar açar.
@@ -36,12 +44,15 @@ blender -b Blender/NightArenas.blend --python-exit-code 1 -P Blender/check_night
 
 blender -b --python-exit-code 1 -P Blender/sakura.py
 blender -b Blender/Sakura.blend --python-exit-code 1 -P Blender/check_night_fbx.py
+
+blender -b --python-exit-code 1 -P Blender/skyport.py
+blender -b Blender/Skyport.blend --python-exit-code 1 -P Blender/check_night_fbx.py
 ```
 
 Rota kontrolü bir metrelik ızgarada her engelin çevresine iki metre pay ekler. Dört başlangıç ve dört güçlendirme noktasının aynı erişilebilir bölgede olmasını sınar. FBX kontrolü çarpışma kutuları ve referans işaretlerinin dünya koordinatlarındaki sınırlarını 0,001 birim toleransla karşılaştırır.
 
 ## Etkileşimli rota planı
 
-[Rota planını](../UI-Preview/arena-routes.html) indirip bir tarayıcıda açın. Haritayı, başlangıcı ve güçlendirme noktasını seçerek 48 güzergâhı karşılaştırabilirsiniz. Sakura’da 1. başlangıçtan doğuya giden yol, köşkler ve ağaç kaideleri dışa kaydırılınca 104,70 metreden 62,95 metreye indi.
+[Rota planını](../UI-Preview/arena-routes.html) indirip bir tarayıcıda açın. Haritayı, başlangıcı ve güçlendirme noktasını seçerek 64 güzergâhı karşılaştırabilirsiniz. Sakura’da 1. başlangıçtan doğuya giden yol, köşkler ve ağaç kaideleri dışa kaydırılınca 104,70 metreden 62,95 metreye indi.
 
-FBX dosyalarını güncelledikten sonra proje kökünde `blender -b --python-exit-code 1 -P Blender/route_atlas.py` çalıştırın. Betik üç modeli yeniden içe aktarır. 0,5 metrelik ızgarada sekiz yönde yol arar ve çapraz hareketle siper köşelerinin kesilmesini engeller. İki metre güvenlik payıyla karşılıklı başlangıçların simetrik hedeflere mesafelerini karşılaştırır. Her iki başlangıç çiftinin düz görüş hattında siper bulunduğunu denetler. Yüksekten geçen mermiler ve tankın dönüş süresi bu ölçüme dahil değildir.
+FBX dosyalarını güncelledikten sonra proje kökünde `blender -b --python-exit-code 1 -P Blender/route_atlas.py` çalıştırın. Betik dört modeli yeniden içe aktarır. 0,5 metrelik ızgarada sekiz yönde yol arar ve çapraz hareketle siper köşelerinin kesilmesini engeller. İki metre güvenlik payıyla karşılıklı başlangıçların simetrik hedeflere mesafelerini karşılaştırır. Her iki başlangıç çiftinin düz görüş hattında siper bulunduğunu denetler. Yüksekten geçen mermiler ve tankın dönüş süresi bu ölçüme dahil değildir.

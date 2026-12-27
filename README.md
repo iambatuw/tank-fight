@@ -34,7 +34,7 @@ Hem iki kişilik düellolarda hem bilgisayara karşı maçlarda **Orman, Çöl, 
 
 ### Yeni arenalar
 
-[Blender’da hazırlanan Ege, Kaldera ve Sakura haritalarını inceleyin](Blender/NightArenas.md). Bu üç tasarım henüz oynanabilir sürümde yer almıyor.
+[Blender’da hazırlanan Ege, Kaldera, Sakura ve Gök İskele haritalarını inceleyin](Blender/NightArenas.md). Bu dört tasarım henüz oynanabilir sürümde yer almıyor.
 
 | Arena | Oynanış |
 | --- | --- |

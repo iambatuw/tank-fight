@@ -37,9 +37,9 @@ def check_paths():
     print('Connected spawn and supply pads:', len(seen), 'grid cells')
 
 
-def foundation(floor, edge, sea):
+def foundation(floor, edge, sea, basin_z=-2.5):
     col('Ground', 0, 0, 72, 60, .5, z0=-.5)
-    box('Basin', 0, 0, 190, 150, .4, sea, -2.5)
+    box('Basin', 0, 0, 190, 150, .4, sea, basin_z)
     box('Quay', 0, 0, 68, 56, 2.9, edge, -3.1)
     box('Plaza', 0, 0, 67, 55, .2, floor, -.2)
     for sign in (-1, 1):

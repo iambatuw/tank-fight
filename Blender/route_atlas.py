@@ -101,7 +101,8 @@ def analyze(name, title):
 if __name__ == '__main__':
     if not bpy.app.background:
         raise RuntimeError('Run in background mode to preserve the active document.')
-    maps = [analyze('Aegean','Ege'), analyze('Caldera','Kaldera'), analyze('Sakura','Sakura')]
+    maps = [analyze('Aegean','Ege'), analyze('Caldera','Kaldera'), analyze('Sakura','Sakura'),
+            analyze('Skyport','Gök İskele')]
     data = dict(maps=maps, starts=SPAWNS, supplies=SUPPLIES)
     template = (HERE/'route_atlas.template.html').read_text(encoding='utf8')
     (HERE.parent/'UI-Preview'/'arena-routes.html').write_text(
