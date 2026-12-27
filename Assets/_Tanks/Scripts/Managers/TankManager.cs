@@ -41,6 +41,8 @@ namespace Tanks.Complete
             m_Movement = m_Instance.GetComponent<TankMovement> ();
             m_Shooting = m_Instance.GetComponent<TankShooting> ();
             m_AI = m_Instance.GetComponent<TankAI> ();
+            if (m_Instance.TryGetComponent<PowerUpDetector>(out var detector))
+                detector.SetGameManager(manager);
             var canvasComp = m_Instance.GetComponentInChildren<Canvas> ();
             m_CanvasGameObject = canvasComp != null ? canvasComp.gameObject : null;
 
