@@ -397,8 +397,10 @@ namespace Tanks.Complete
 
         private IEnumerator RoundEnding ()
         {
-            // Stop tanks from moving.
+            // Freeze the round before recording the result. In-flight shells
+            // cannot damage inactive contestants or survive into the next round.
             DisableTankControl ();
+            ShellExplosion.DiscardInScene(gameObject.scene);
 
             // Clear the winner from the previous round.
             m_RoundWinner = null;

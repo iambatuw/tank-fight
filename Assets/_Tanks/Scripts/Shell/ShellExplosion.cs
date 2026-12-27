@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Tanks.Complete
 {
@@ -29,6 +30,21 @@ namespace Tanks.Complete
         }
 
         private void OnDisable() => Active.Remove(this);
+
+        public static void DiscardInScene(Scene scene)
+        {
+            // Deactivation immediately removes the shell from Active via OnDisable.
+            for (int i = Active.Count - 1; i >= 0; i--)
+            {
+                ShellExplosion shell = Active[i];
+                if (shell == null || shell.gameObject.scene != scene) continue;
+
+                // Destroy is deferred. Guard against queued contacts in this frame.
+                shell.m_HasExploded = true;
+                shell.gameObject.SetActive(false);
+                Destroy(shell.gameObject);
+            }
+        }
 
         private void Start ()
         {

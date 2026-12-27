@@ -1,4 +1,5 @@
 ﻿using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
@@ -226,6 +227,8 @@ namespace Tanks.Complete
                 Instantiate (m_Shell, spawnTransform.position, spawnTransform.rotation) as Rigidbody;
 
             if (shellInstance == null) return;
+            if (shellInstance.gameObject.scene != gameObject.scene)
+                SceneManager.MoveGameObjectToScene(shellInstance.gameObject, gameObject.scene);
 
             // Set the shell's velocity to the launch force in the fire position's forward direction.
             shellInstance.linearVelocity = m_CurrentLaunchForce * spawnTransform.forward;
