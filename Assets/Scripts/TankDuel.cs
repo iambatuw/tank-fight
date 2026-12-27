@@ -1513,7 +1513,11 @@ public partial class TankDuel : MonoBehaviour
         if (!started || gameManager == null || (value && gameManager.IsMatchOver) ||
             DuelSceneTransition.IsLoading) return;
         SetMenuInput(value);
-        if (value && toastPanel != null) toastPanel.SetActive(false);
+        if (value)
+        {
+            gameManager.CancelPlayerCharges();
+            if (toastPanel != null) toastPanel.SetActive(false);
+        }
         paused = value;
         pause.SetActive(value);
         Time.timeScale = value ? 0f : 1f;

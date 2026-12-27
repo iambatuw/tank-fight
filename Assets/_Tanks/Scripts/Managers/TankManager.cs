@@ -109,6 +109,12 @@ namespace Tanks.Complete
         }
 
 
+        internal void CancelPlayerCharge()
+        {
+            if (!m_ComputerControlled && m_Shooting != null)
+                m_Shooting.CancelCharge();
+        }
+
         // Used during the phases of the game where the player shouldn't be able to control their tank.
         public void DisableControl ()
         {

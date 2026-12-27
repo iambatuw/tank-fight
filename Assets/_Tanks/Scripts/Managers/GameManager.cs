@@ -539,6 +539,12 @@ namespace Tanks.Complete
         }
 
 
+        public void CancelPlayerCharges()
+        {
+            for (int i = 0; i < m_PlayerCount; i++)
+                m_SpawnPoints[i]?.CancelPlayerCharge();
+        }
+
         private void EnableTankControl()
         {
             for (int i = 0; i < m_PlayerCount; i++)

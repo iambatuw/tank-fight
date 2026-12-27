@@ -67,12 +67,18 @@ namespace Tanks.Complete
             m_SpecialShellMultiplier = 1.0f;
         }
 
-        private void OnDisable()
+        private void OnDisable() => CancelCharge();
+
+        internal void CancelCharge()
         {
-            // A round can end mid-charge; don't leave the charging sound looping.
+            // A round or a pause can interrupt a charge before the button is released.
             if (m_IsCharging && m_ShootingAudio != null && m_ShootingAudio.clip == m_ChargingClip)
                 m_ShootingAudio.Stop();
             m_IsCharging = false;
+            m_Fired = true;
+            m_CurrentLaunchForce = m_MinLaunchForce;
+            if (m_AimSlider != null)
+                m_AimSlider.value = m_BaseMinLaunchForce;
         }
 
         private void Awake()
