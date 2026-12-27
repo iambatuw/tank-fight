@@ -7,6 +7,9 @@ namespace Tanks.Complete
     public class ShellExplosion : MonoBehaviour
     {
         private bool m_HasExploded;
+        private static readonly Collider[] s_OverlapBuffer = new Collider[16];
+        private static readonly HashSet<TankHealth> s_DamagedTanks = new HashSet<TankHealth>();
+        private static bool s_OverlapInUse;
         public LayerMask m_TankMask;                        // Used to filter what the explosion affects, this should be set to "Players".
         public ParticleSystem m_ExplosionParticles;         // Reference to the particles that will play on explosion.
         public AudioSource m_ExplosionAudio;                // Reference to the audio that will play on explosion.
@@ -58,47 +61,7 @@ namespace Tanks.Complete
             // Pickup and zone triggers must not detonate shells in mid-air.
             if (m_HasExploded || other.isTrigger) return;
             m_HasExploded = true;
-			// Collect all the colliders in a sphere from the shell's current position to a radius of the explosion radius.
-            Collider[] colliders = Physics.OverlapSphere (transform.position, m_ExplosionRadius, m_TankMask);
-            var damaged = new HashSet<TankHealth>();
-
-            // Go through all the colliders...
-            for (int i = 0; i < colliders.Length; i++)
-            {
-                // ... and find their rigidbody.
-                Rigidbody targetRigidbody = colliders[i].attachedRigidbody;
-
-                // If they don't have a rigidbody, go on to the next collider.
-                if (!targetRigidbody)
-                    continue;
-
-                // Find the TankHealth script associated with the rigidbody.
-                TankHealth targetHealth = targetRigidbody.GetComponent<TankHealth> ();
-
-                // If there is no TankHealth script attached to the gameobject, go on to the next collider.
-                if (!targetHealth || !damaged.Add(targetHealth))
-                    continue;
-
-                var targetMovement = targetRigidbody.GetComponent<TankMovement>();
-                if (targetMovement != null)
-                    targetMovement.AddExplosionForce(m_ExplosionForce, transform.position, m_ExplosionRadius);
-
-                // Calculate the amount of damage the target should take based on it's distance from the shell.
-                float damage = CalculateDamage (targetRigidbody.position);
-
-                // Armour applies only to the tank physically hit by this shell.
-                // Nearby tanks retain ordinary distance-based splash damage.
-                if (other.attachedRigidbody == targetRigidbody)
-                {
-                    var shellBody = GetComponent<Rigidbody>();
-                    Vector3 incoming = shellBody != null ? shellBody.linearVelocity : transform.forward;
-                    damage *= DuelArmor.GetDirectHitMultiplier(targetRigidbody.transform,
-                        other.ClosestPoint(transform.position), incoming);
-                }
-
-                // Deal this damage to the tank.
-                targetHealth.TakeDamage (damage);
-            }
+            ApplyExplosion(other);
 
             // Unparent the particles from the shell.
             if (m_ExplosionParticles != null)
@@ -125,6 +88,83 @@ namespace Tanks.Complete
             Destroy (gameObject);
         }
 
+
+        private void ApplyExplosion(Collider impact)
+        {
+            // Damage callbacks can trigger other effects. A nested explosion gets its own buffers.
+            if (s_OverlapInUse)
+            {
+                var nestedHits = Physics.OverlapSphere(transform.position, m_ExplosionRadius, m_TankMask);
+                DamageTanks(impact, nestedHits, nestedHits.Length, new HashSet<TankHealth>());
+                return;
+            }
+
+            s_OverlapInUse = true;
+            try
+            {
+                int count = Physics.OverlapSphereNonAlloc(transform.position, m_ExplosionRadius,
+                    s_OverlapBuffer, m_TankMask);
+                if (count == s_OverlapBuffer.Length)
+                {
+                    // A full buffer may be truncated, so query all hits before applying any damage.
+                    var allHits = Physics.OverlapSphere(transform.position, m_ExplosionRadius, m_TankMask);
+                    DamageTanks(impact, allHits, allHits.Length, s_DamagedTanks);
+                }
+                else
+                {
+                    DamageTanks(impact, s_OverlapBuffer, count, s_DamagedTanks);
+                }
+            }
+            finally
+            {
+                System.Array.Clear(s_OverlapBuffer, 0, s_OverlapBuffer.Length);
+                s_DamagedTanks.Clear();
+                s_OverlapInUse = false;
+            }
+        }
+
+        private void DamageTanks(Collider other, Collider[] colliders, int colliderCount, HashSet<TankHealth> damaged)
+        {
+            // Go through all the colliders...
+            for (int i = 0; i < colliderCount; i++)
+            {
+                // ... and find their rigidbody.
+                Collider hit = colliders[i];
+                if (hit == null) continue;
+                Rigidbody targetRigidbody = hit.attachedRigidbody;
+
+                // If they don't have a rigidbody, go on to the next collider.
+                if (!targetRigidbody)
+                    continue;
+
+                // Find the TankHealth script associated with the rigidbody.
+                TankHealth targetHealth = targetRigidbody.GetComponent<TankHealth> ();
+
+                // If there is no TankHealth script attached to the gameobject, go on to the next collider.
+                if (!targetHealth || !damaged.Add(targetHealth))
+                    continue;
+
+                var targetMovement = targetRigidbody.GetComponent<TankMovement>();
+                if (targetMovement != null)
+                    targetMovement.AddExplosionForce(m_ExplosionForce, transform.position, m_ExplosionRadius);
+
+                // Calculate the amount of damage the target should take based on it's distance from the shell.
+                float damage = CalculateDamage (targetRigidbody.position);
+
+                // Armour applies only to the tank physically hit by this shell.
+                // Nearby tanks retain ordinary distance-based splash damage.
+                if (other.attachedRigidbody == targetRigidbody)
+                {
+                    var shellBody = Body;
+                    Vector3 incoming = shellBody != null ? shellBody.linearVelocity : transform.forward;
+                    damage *= DuelArmor.GetDirectHitMultiplier(targetRigidbody.transform,
+                        other.ClosestPoint(transform.position), incoming);
+                }
+
+                // Deal this damage to the tank.
+                targetHealth.TakeDamage (damage);
+            }
+        }
 
         private float CalculateDamage (Vector3 targetPosition)
         {
