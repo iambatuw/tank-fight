@@ -218,6 +218,9 @@ public partial class TankDuel : MonoBehaviour
     private bool isStartingMatch;
     private int botTankIndex = -1;
     private float hudUpdateTimer;
+    private int? displayedSeconds;
+    private (int left, int right, int round, bool turkish)? displayedScore;
+    private readonly (int current, int max)?[] displayedHealth = new (int, int)?[2];
 
     private int CurrentSceneIndex
     {
@@ -737,72 +740,53 @@ public partial class TankDuel : MonoBehaviour
 
     private void UpdateHudTexts()
     {
-        // Countdown timer & tension pulse
-        if (gameManager.IsRoundPlaying)
+        bool playing = gameManager.IsRoundPlaying;
+        float remaining = gameManager.RemainingTime;
+        int seconds = playing ? Mathf.CeilToInt(remaining) : -1;
+        if (displayedSeconds != seconds)
         {
-            float rem = gameManager.RemainingTime;
-            timerText.text = Mathf.CeilToInt(rem).ToString("00");
-
-            if (rem <= 10f)
-            {
-                float pulse = 1f + 0.12f * Mathf.Sin(Time.time * 12f);
-                timerText.transform.localScale = new Vector3(pulse, pulse, 1f);
-                timerText.color = Crimson;
-            }
-            else
-            {
-                timerText.transform.localScale = Vector3.one;
-                timerText.color = OffWhite;
-            }
-        }
-        else
-        {
-            timerText.text = "--";
-            timerText.transform.localScale = Vector3.one;
-            timerText.color = Muted;
+            timerText.text = playing ? seconds.ToString("00") : "--";
+            displayedSeconds = seconds;
         }
 
-        // Score & Round
+        // The low-time pulse still updates between text changes.
+        bool lowTime = playing && remaining <= 10f;
+        float pulse = lowTime ? 1f + 0.12f * Mathf.Sin(Time.time * 12f) : 1f;
+        timerText.transform.localScale = new Vector3(pulse, pulse, 1f);
+        timerText.color = lowTime ? Crimson : playing ? OffWhite : Muted;
+
         int leftWins = gameManager.m_SpawnPoints[0].m_Wins;
         int rightWins = gameManager.m_SpawnPoints[1].m_Wins;
-        scoreText.text = $"{leftWins}  –  {rightWins}";
-        roundText.text = $"{TankDuelLocalization.Get("ROUND")} {gameManager.RoundNumber}";
-
-        if (p1WinsText != null) p1WinsText.text = $"{leftWins} {TankDuelLocalization.Get("VICTORIES")}";
-        if (p2WinsText != null) p2WinsText.text = $"{rightWins} {TankDuelLocalization.Get("VICTORIES")}";
-
-        // P1 Health Bar
-        float curH1 = Health(0);
-        float maxH1 = MaxHealth(0);
-        float ratio1 = Mathf.Clamp01(curH1 / Mathf.Max(1f, maxH1));
-        if (p1HealthFill != null)
+        int round = gameManager.RoundNumber;
+        var score = (leftWins, rightWins, round, TankDuelLocalization.IsTurkish);
+        if (displayedScore != score)
         {
-            p1HealthFill.sizeDelta = new Vector2(440f * ratio1, 8f);
-        }
-        if (p1HealthFillImg != null)
-        {
-            p1HealthFillImg.color = Color.Lerp(Crimson, gameManager.m_SpawnPoints[0].m_PlayerColor, ratio1);
-        }
-        if (p1HealthText != null)
-        {
-            p1HealthText.text = $"{Mathf.CeilToInt(curH1)} / {Mathf.CeilToInt(maxH1)}";
+            scoreText.text = $"{leftWins}  –  {rightWins}";
+            roundText.text = $"{TankDuelLocalization.Get("ROUND")} {round}";
+            string victories = TankDuelLocalization.Get("VICTORIES");
+            if (p1WinsText != null) p1WinsText.text = $"{leftWins} {victories}";
+            if (p2WinsText != null) p2WinsText.text = $"{rightWins} {victories}";
+            displayedScore = score;
         }
 
-        // P2 Health Bar
-        float curH2 = Health(1);
-        float maxH2 = MaxHealth(1);
-        float ratio2 = Mathf.Clamp01(curH2 / Mathf.Max(1f, maxH2));
-        if (p2HealthFill != null)
+        UpdateHealthHud(0, p1HealthFill, p1HealthFillImg, p1HealthText);
+        UpdateHealthHud(1, p2HealthFill, p2HealthFillImg, p2HealthText);
+    }
+
+    private void UpdateHealthHud(int player, RectTransform fill, Image fillImage, TextMeshProUGUI label)
+    {
+        float current = Health(player);
+        float max = MaxHealth(player);
+        float ratio = Mathf.Clamp01(current / Mathf.Max(1f, max));
+        if (fill != null) fill.sizeDelta = new Vector2(440f * ratio, 8f);
+        if (fillImage != null)
+            fillImage.color = Color.Lerp(Crimson, gameManager.m_SpawnPoints[player].m_PlayerColor, ratio);
+
+        var health = (current: Mathf.CeilToInt(current), max: Mathf.CeilToInt(max));
+        if (label != null && displayedHealth[player] != health)
         {
-            p2HealthFill.sizeDelta = new Vector2(440f * ratio2, 8f);
-        }
-        if (p2HealthFillImg != null)
-        {
-            p2HealthFillImg.color = Color.Lerp(Crimson, gameManager.m_SpawnPoints[1].m_PlayerColor, ratio2);
-        }
-        if (p2HealthText != null)
-        {
-            p2HealthText.text = $"{Mathf.CeilToInt(curH2)} / {Mathf.CeilToInt(maxH2)}";
+            label.text = $"{health.current} / {health.max}";
+            displayedHealth[player] = health;
         }
     }
 
@@ -1369,7 +1353,13 @@ public partial class TankDuel : MonoBehaviour
         UpdateModeCards();
     }
 
-    private void CreateHudPanel() => BuildMatchHud();
+    private void CreateHudPanel()
+    {
+        displayedSeconds = null;
+        displayedScore = null;
+        Array.Clear(displayedHealth, 0, displayedHealth.Length);
+        BuildMatchHud();
+    }
 
     private void CreateToastPanel()
     {
