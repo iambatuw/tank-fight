@@ -218,20 +218,9 @@ public partial class TankDuel : MonoBehaviour
     private bool isStartingMatch;
     private int botTankIndex = -1;
     private float hudUpdateTimer;
-
-    private int CurrentSceneIndex
-    {
-        get
-        {
-            string sceneName = SceneManager.GetActiveScene().name;
-            for (int i = 0; i < ArenaScenes.Length; i++)
-            {
-                if (sceneName == ArenaScenes[i])
-                    return i;
-            }
-            return 0;
-        }
-    }
+    private int? displayedSeconds;
+    private (int left, int right, int round, bool turkish)? displayedScore;
+    private readonly (int current, int max)?[] displayedHealth = new (int, int)?[2];
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void EnsureControllerInScene()
@@ -432,11 +421,11 @@ public partial class TankDuel : MonoBehaviour
         CreateInterface();
         gameManager.MatchCompleted += ShowResult;
 
-        if (DuelSceneTransition.ConsumeMatchStart(gameObject.scene.name))
+        if (DuelSceneTransition.ConsumeMatchStart(gameObject.scene.name, out var arena))
         {
             isStartingMatch = true;
             HideAllMenuPanels();
-            StartCoroutine(StartMatchAfterSceneReady());
+            StartCoroutine(StartMatchAfterSceneReady(arena));
         }
         else if (BotDuel && !botDuelStarted)
         {
@@ -673,15 +662,20 @@ public partial class TankDuel : MonoBehaviour
         }
     }
 
-    private IEnumerator StartMatchAfterSceneReady()
+    private IEnumerator StartMatchAfterSceneReady(DuelArenaDraw? arena = null)
     {
         yield return null;
-        StartMatch();
+        StartMatch(arena);
     }
 
     private void OnDestroy()
     {
-        if (Instance == this) Instance = null;
+        // A duplicate rejected in Awake never owned the active match's pause state.
+        if (Instance == this)
+        {
+            Instance = null;
+            Time.timeScale = 1f;
+        }
         if (gameManager != null) gameManager.MatchCompleted -= ShowResult;
         ClearGarageVisual();
         if (previewPedestalInstance != null)
@@ -696,7 +690,6 @@ public partial class TankDuel : MonoBehaviour
         }
         if (previewLightingRig != null) Destroy(previewLightingRig);
         ReleaseGaragePreviewCamera();
-        Time.timeScale = 1f;
     }
 
     private void Update()
@@ -722,7 +715,8 @@ public partial class TankDuel : MonoBehaviour
 
         if (!started || gameManager == null) return;
 
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !gameManager.IsMatchOver)
+        // SetPaused blocks new pauses after a win, but an existing pause must still be resumable.
+        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             SetPaused(!paused);
 
         if (hud == null || !hud.activeSelf) return;
@@ -737,72 +731,53 @@ public partial class TankDuel : MonoBehaviour
 
     private void UpdateHudTexts()
     {
-        // Countdown timer & tension pulse
-        if (gameManager.IsRoundPlaying)
+        bool playing = gameManager.IsRoundPlaying;
+        float remaining = gameManager.RemainingTime;
+        int seconds = playing ? Mathf.CeilToInt(remaining) : -1;
+        if (displayedSeconds != seconds)
         {
-            float rem = gameManager.RemainingTime;
-            timerText.text = Mathf.CeilToInt(rem).ToString("00");
-
-            if (rem <= 10f)
-            {
-                float pulse = 1f + 0.12f * Mathf.Sin(Time.time * 12f);
-                timerText.transform.localScale = new Vector3(pulse, pulse, 1f);
-                timerText.color = Crimson;
-            }
-            else
-            {
-                timerText.transform.localScale = Vector3.one;
-                timerText.color = OffWhite;
-            }
-        }
-        else
-        {
-            timerText.text = "--";
-            timerText.transform.localScale = Vector3.one;
-            timerText.color = Muted;
+            timerText.text = playing ? seconds.ToString("00") : "--";
+            displayedSeconds = seconds;
         }
 
-        // Score & Round
+        // The low-time pulse still updates between text changes.
+        bool lowTime = playing && remaining <= 10f;
+        float pulse = lowTime ? 1f + 0.12f * Mathf.Sin(Time.time * 12f) : 1f;
+        timerText.transform.localScale = new Vector3(pulse, pulse, 1f);
+        timerText.color = lowTime ? Crimson : playing ? OffWhite : Muted;
+
         int leftWins = gameManager.m_SpawnPoints[0].m_Wins;
         int rightWins = gameManager.m_SpawnPoints[1].m_Wins;
-        scoreText.text = $"{leftWins}  –  {rightWins}";
-        roundText.text = $"{TankDuelLocalization.Get("ROUND")} {gameManager.RoundNumber}";
-
-        if (p1WinsText != null) p1WinsText.text = $"{leftWins} {TankDuelLocalization.Get("VICTORIES")}";
-        if (p2WinsText != null) p2WinsText.text = $"{rightWins} {TankDuelLocalization.Get("VICTORIES")}";
-
-        // P1 Health Bar
-        float curH1 = Health(0);
-        float maxH1 = MaxHealth(0);
-        float ratio1 = Mathf.Clamp01(curH1 / Mathf.Max(1f, maxH1));
-        if (p1HealthFill != null)
+        int round = gameManager.RoundNumber;
+        var score = (leftWins, rightWins, round, TankDuelLocalization.IsTurkish);
+        if (displayedScore != score)
         {
-            p1HealthFill.sizeDelta = new Vector2(440f * ratio1, 8f);
-        }
-        if (p1HealthFillImg != null)
-        {
-            p1HealthFillImg.color = Color.Lerp(Crimson, gameManager.m_SpawnPoints[0].m_PlayerColor, ratio1);
-        }
-        if (p1HealthText != null)
-        {
-            p1HealthText.text = $"{Mathf.CeilToInt(curH1)} / {Mathf.CeilToInt(maxH1)}";
+            scoreText.text = $"{leftWins}  –  {rightWins}";
+            roundText.text = $"{TankDuelLocalization.Get("ROUND")} {round}";
+            string victories = TankDuelLocalization.Get("VICTORIES");
+            if (p1WinsText != null) p1WinsText.text = $"{leftWins} {victories}";
+            if (p2WinsText != null) p2WinsText.text = $"{rightWins} {victories}";
+            displayedScore = score;
         }
 
-        // P2 Health Bar
-        float curH2 = Health(1);
-        float maxH2 = MaxHealth(1);
-        float ratio2 = Mathf.Clamp01(curH2 / Mathf.Max(1f, maxH2));
-        if (p2HealthFill != null)
+        UpdateHealthHud(0, p1HealthFill, p1HealthFillImg, p1HealthText);
+        UpdateHealthHud(1, p2HealthFill, p2HealthFillImg, p2HealthText);
+    }
+
+    private void UpdateHealthHud(int player, RectTransform fill, Image fillImage, TextMeshProUGUI label)
+    {
+        float current = Health(player);
+        float max = MaxHealth(player);
+        float ratio = Mathf.Clamp01(current / Mathf.Max(1f, max));
+        if (fill != null) fill.sizeDelta = new Vector2(440f * ratio, 8f);
+        if (fillImage != null)
+            fillImage.color = Color.Lerp(Crimson, gameManager.m_SpawnPoints[player].m_PlayerColor, ratio);
+
+        var health = (current: Mathf.CeilToInt(current), max: Mathf.CeilToInt(max));
+        if (label != null && displayedHealth[player] != health)
         {
-            p2HealthFill.sizeDelta = new Vector2(440f * ratio2, 8f);
-        }
-        if (p2HealthFillImg != null)
-        {
-            p2HealthFillImg.color = Color.Lerp(Crimson, gameManager.m_SpawnPoints[1].m_PlayerColor, ratio2);
-        }
-        if (p2HealthText != null)
-        {
-            p2HealthText.text = $"{Mathf.CeilToInt(curH2)} / {Mathf.CeilToInt(maxH2)}";
+            label.text = $"{health.current} / {health.max}";
+            displayedHealth[player] = health;
         }
     }
 
@@ -889,19 +864,24 @@ public partial class TankDuel : MonoBehaviour
     {
         if (started || isStartingMatch || DuelSceneTransition.IsLoading ||
             matchSetupPanel == null || !matchSetupPanel.activeInHierarchy) return;
-        isStartingMatch = true;
+        RequestRandomMatch(false);
+    }
 
-        int chosen = TankDuelData.SelectRandomArena(ArenaScenes.Length);
-        if (chosen == CurrentSceneIndex)
+    private void RequestRandomMatch(bool rematch)
+    {
+        int current = Array.IndexOf(ArenaScenes, gameObject.scene.name);
+        var arena = TankDuelData.PlanArena(ArenaScenes.Length,
+            i => (!rematch && i == current) || Application.CanStreamedLevelBeLoaded(ArenaScenes[i]));
+        if (arena.HasValue && !rematch && arena.Value.Index == current)
         {
+            isStartingMatch = true;
             ApplyTankSelection();
             HideAllMenuPanels();
-            StartCoroutine(StartMatchAfterSceneReady());
+            StartCoroutine(StartMatchAfterSceneReady(arena));
         }
-        else
+        else if (!arena.HasValue || !LoadArena(ArenaScenes[arena.Value.Index], arena))
         {
-            HideAllMenuPanels();
-            LoadArena(ArenaScenes[chosen], true);
+            ShowToast(UiCopy("Arena yüklenemedi", "Could not load arena"), UiCopy("MAÇ", "MATCH"));
         }
     }
 
@@ -1289,34 +1269,20 @@ public partial class TankDuel : MonoBehaviour
     {
         if (TankDuelData.AIModeEnabled && currentGaragePlayer == 2) return;
         var arch = Archetypes[inspectedTankIndex];
-        if (!TankDuelData.IsTankUnlocked(inspectedTankIndex))
+        bool wasUnlocked = TankDuelData.IsTankUnlocked(inspectedTankIndex);
+        if (!TankDuelData.TryBuyTank(inspectedTankIndex))
         {
-            if (TankDuelData.Coins < arch.price)
-            {
-                ShowToast(TankDuelLocalization.IsTurkish ?
-                    $"YETERSİZ ALTIN! ({TankDuelData.Coins} / {arch.price} Altın)" :
-                    $"NOT ENOUGH COINS! ({TankDuelData.Coins} / {arch.price})");
-                return;
-            }
-            if (TankDuelData.TrySpendCoins(arch.price))
-            {
-                TankDuelData.UnlockTank(inspectedTankIndex);
-                if (currentGaragePlayer == 1) TankDuelData.Player1TankIndex = inspectedTankIndex;
-                else TankDuelData.Player2TankIndex = inspectedTankIndex;
-                ShowToast($"{arch.GetName()} {TankDuelLocalization.Get("SELECTED")}");
-                UpdateGarageView();
-            }
-            else
-            {
-                ShowToast(TankDuelLocalization.Get("NOT_ENOUGH_COINS"));
-            }
+            ShowToast(TankDuelLocalization.IsTurkish ?
+                $"YETERSİZ ALTIN! ({TankDuelData.Coins} / {arch.price} Altın)" :
+                $"NOT ENOUGH COINS! ({TankDuelData.Coins} / {arch.price})");
+            return;
         }
-        else
-        {
-            if (currentGaragePlayer == 1) TankDuelData.Player1TankIndex = inspectedTankIndex;
-            else TankDuelData.Player2TankIndex = inspectedTankIndex;
-            UpdateGarageView();
-        }
+
+        if (currentGaragePlayer == 1) TankDuelData.Player1TankIndex = inspectedTankIndex;
+        else TankDuelData.Player2TankIndex = inspectedTankIndex;
+        if (!wasUnlocked)
+            ShowToast($"{arch.GetName()} {TankDuelLocalization.Get("SELECTED")}");
+        UpdateGarageView();
     }
 
     private void CreateSettingsPanel() => BuildModernSettings();
@@ -1383,7 +1349,13 @@ public partial class TankDuel : MonoBehaviour
         UpdateModeCards();
     }
 
-    private void CreateHudPanel() => BuildMatchHud();
+    private void CreateHudPanel()
+    {
+        displayedSeconds = null;
+        displayedScore = null;
+        Array.Clear(displayedHealth, 0, displayedHealth.Length);
+        BuildMatchHud();
+    }
 
     private void CreateToastPanel()
     {
@@ -1409,11 +1381,11 @@ public partial class TankDuel : MonoBehaviour
 
     private void CreateResultPanel() => BuildResultPanel();
 
-    private void StartMatch()
+    private void StartMatch(DuelArenaDraw? arena)
     {
         if (started) return;
         if (TankDuelData.AIModeEnabled && botTankIndex < 0)
-            botTankIndex = TankDuelData.SelectBotTank(TankDuelData.AIDifficulty);
+            botTankIndex = TankDuelData.PlanBotTank(TankDuelData.AIDifficulty);
         Time.timeScale = 1f;
 
         CleanNullOverlayCameras();
@@ -1459,14 +1431,18 @@ public partial class TankDuel : MonoBehaviour
         gameManager.StartGame(players);
         if (!gameManager.HasStarted)
         {
+            botTankIndex = -1;
             isStartingMatch = false;
             DuelSceneTransition.Complete(gameObject.scene.name);
             ShowMainMenu();
+            ShowToast(UiCopy("Maç başlatılamadı", "Could not start match"),
+                UiCopy("MAÇ", "MATCH"));
             return;
         }
 
         started = true;
         DuelSceneTransition.Complete(gameObject.scene.name);
+        TankDuelData.RecordMatchStart(arena, botTankIndex);
         cachedHealth[0] = null;
         cachedHealth[1] = null;
 
@@ -1508,12 +1484,23 @@ public partial class TankDuel : MonoBehaviour
         }
     }
 
+    private void OnApplicationFocus(bool hasFocus)
+    {
+        // Keep the pause menu open until the player explicitly resumes.
+        if (!hasFocus && !paused)
+            SetPaused(true);
+    }
+
     private void SetPaused(bool value)
     {
         if (!started || gameManager == null || (value && gameManager.IsMatchOver) ||
             DuelSceneTransition.IsLoading) return;
         SetMenuInput(value);
-        if (value && toastPanel != null) toastPanel.SetActive(false);
+        if (value)
+        {
+            gameManager.CancelPlayerCharges();
+            if (toastPanel != null) toastPanel.SetActive(false);
+        }
         paused = value;
         pause.SetActive(value);
         Time.timeScale = value ? 0f : 1f;
@@ -1572,24 +1559,32 @@ public partial class TankDuel : MonoBehaviour
     {
         if (DuelSceneTransition.IsLoading || result == null || !result.activeInHierarchy ||
             gameManager == null || !gameManager.IsMatchOver) return;
-        result.SetActive(false);
-        int chosen = TankDuelData.SelectRandomArena(ArenaScenes.Length);
-        LoadArena(ArenaScenes[chosen], true);
+        RequestRandomMatch(true);
     }
 
     private void ReturnToMenu()
     {
         if (DuelSceneTransition.IsLoading || (!paused && !result.activeInHierarchy)) return;
-        LoadArena(SceneManager.GetActiveScene().name, false);
+        LoadArena(SceneManager.GetActiveScene().name, null);
     }
 
-    private void LoadArena(string scene, bool play)
+    private bool LoadArena(string scene, DuelArenaDraw? arena)
     {
-        if (!DuelSceneTransition.TryBegin(scene, play)) return;
+        try
+        {
+            if (!DuelSceneTransition.TryBegin(scene, arena.HasValue,
+                () => SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single) != null, arena))
+                return false;
+        }
+        catch (Exception error)
+        {
+            Debug.LogError($"Could not load duel arena '{scene}': {error}");
+            return false;
+        }
         SetMenuInput(false);
         if (canvas != null) canvas.gameObject.SetActive(false);
         Time.timeScale = 1f;
-        SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single);
+        return true;
     }
 
     private static void SetMenuInput(bool enabled)

@@ -34,11 +34,13 @@ Hem iki kişilik düellolarda hem bilgisayara karşı maçlarda **Orman, Çöl, 
 
 ### Yeni arenalar
 
+Ege, Kaldera, Sakura, Gök İskele ve Yıldız Saati, Blender’da hazırlanan arena tasarımlarıdır. [Blender dosyaları ve önizlemeler](Blender/NightArenas.md) · [80 güzergâh içeren rota planı](UI-Preview/arena-routes.html)
+
 | Arena | Oynanış |
 | --- | --- |
 | Kanyon | Katmanlı kızıl duvarlarla çevrili vadi; ortada arasından kuru dere geçen yarık bir mesa, kaya sütunları, alçak kaya setleri, kuru ağaçlar, maden girişi, maden arabaları ve kaktüsler |
 | Liman | Denizle çevrili rıhtım; ortadan geçen yol ve liman ofisi, üst üste konteynerler, forkliftler, beton bariyerler, demiryolu, vinçler ve demirli bir kargo gemisi |
-| Kutup İstasyonu | Buz kayalıkları, modüler üs binaları ve radar kuleleri |
+| Kutup İstasyonu | Buz kayalıkları, modüler üs binaları ve radar kuleleri. Kaynak sürümünde tanklar karda dönerken ve gazı bırakınca kısa süre kayar. Ters yönde gaz vererek daha çabuk durabilirsiniz. Aynı kural botlar için de geçerlidir. |
 
 ![Kanyon](UI-Preview/arena-canyon.png)
 ![Liman](UI-Preview/arena-harbor.png)
@@ -118,6 +120,18 @@ Releases bölümündeki **TankDuellosu-Unity-Projesi.zip**, düzenlenebilir Unit
 
 Diğer sahneler `Duel_Desert`, `Duel_Moon`, `Duel_Canyon`, `Duel_Harbor` ve `Duel_Arctic` arenalarıdır. Windows oyunu oluşturmak için Unity kurulumunda Windows Build Support bulunmalıdır.
 
+### Unity’yi açmadan kontrol et
+
+Depo kökünde .NET 8 SDK ile aşağıdaki komutu çalıştırın.
+
+```sh
+dotnet run --project Tests/TankDuel.Checks.csproj
+```
+
+Komut oyun kodunu güncel kaynaklardan derler. Sahne dosyalarını, iki oyuncunun varsayılan tuşlarını, karda sürüşü, arena sırasını ve maç geçişlerini kontrol eder. Altın, garaj ve maç geçmişi testleri bellekte tutulan geçici kayıtlarla çalışır. Bağımlılık olarak depodaki `Build/TankDuel_Data/Managed` klasörünü okur. Windows oyun dosyalarını ve oyuncu kayıtlarını değiştirmez. Bir kontrol başarısız olursa diğerlerini de çalıştırır ve hata koduyla çıkar.
+
+Unity içinde **Tank Duel → Tests** menüsünden sürüş, arena sırası ve geçiş kontrolleri ayrı ayrı çalıştırılabilir. Fizik, görüntü, ses ve gerçek cihaz girdileri ayrıca Play Mode'da sınanmalıdır.
+
 ## Dosyalar
 
 | Klasör | İçerik |
@@ -128,6 +142,7 @@ Diğer sahneler `Duel_Desert`, `Duel_Moon`, `Duel_Canyon`, `Duel_Harbor` ve `Due
 | `Assets/Scripts` | Menü, kamera, rakip göstergesi ve oyun yönetimi |
 | `Assets/_Tanks` | Tanklar, haritalar, sesler ve temel oyun bileşenleri |
 | `Assets/Editor` | Sahne hazırlama ve derleme araçları |
+| `Tests` | .NET 8 ile çalışan kaynak ve proje kontrolleri |
 | `ProjectSettings`, `Packages` | Unity proje ve paket ayarları |
 | `UI-Preview` | Güncel ekran görüntüleri |
 

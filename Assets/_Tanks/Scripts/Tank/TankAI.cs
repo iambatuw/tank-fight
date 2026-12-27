@@ -53,6 +53,8 @@ namespace Tanks.Complete
         };
 
         private const float PowerUpSearchRadius = 18f;
+        private static readonly float[] FiringRangeScales = { 1f, .7f };
+        private static readonly float[] CoverRadii = { 6f, 10f };
         private static readonly float[] SpotAngles = { 0f, 25f, -25f, 55f, -55f, 90f, -90f };
 
         private Profile m_P = Profiles[1];
@@ -64,10 +66,9 @@ namespace Tanks.Complete
 
         // perception
         private Transform m_Target;
-        private Rigidbody m_TargetBody;
         private TankShooting m_TargetShooting;
         private TankHealth m_TargetHealth;
-        private readonly List<Vector4> m_TargetTrail = new List<Vector4>();   // xyz position, w time
+        private readonly TargetTrail m_TargetTrail = new TargetTrail();
         private Vector3 m_SeenPos, m_SeenVel;
         private bool m_HasLos;
         private float m_LosTimer, m_ShellScanTimer;
@@ -80,7 +81,10 @@ namespace Tanks.Complete
         private float m_ThinkTimer, m_GoalTimer, m_CoverHold, m_CoverCooldown, m_OrbitFlipTimer;
         private bool m_WantCover;
         private int m_OrbitSign = 1;
-        private NavMeshPath m_Path;
+        private Vector3[] m_Path;
+        private NavMeshPath m_CandidatePath;
+        private Vector3[] m_CandidateCorners = new Vector3[16];
+        private int m_CandidateCornerCount;
         private int m_Corner;
         private PowerUp m_PowerUpTarget;
 
@@ -119,7 +123,10 @@ namespace Tanks.Complete
 
         public void Setup(GameManager manager)
         {
-            m_AllTanks = manager.m_SpawnPoints.Select(e => e.m_Instance).ToArray();
+            // Only the first PlayerCount slots belong to this match. Spare spawns may be empty.
+            m_AllTanks = new GameObject[manager.PlayerCount];
+            for (int i = 0; i < m_AllTanks.Length; i++)
+                m_AllTanks[i] = manager.m_SpawnPoints[i]?.m_Instance;
             ApplyDifficulty(TankDuelData.AIDifficulty);
         }
 
@@ -136,13 +143,18 @@ namespace Tanks.Complete
             m_Goal = Goal.Engage;
             m_Path = null;
             m_PowerUpTarget = null;
-            m_TargetTrail.Clear();
+            SetTarget(null);
             m_JudgedShells.Clear();
+            m_ShellScanTimer = 0f;
+            m_DangerUntil = -1f;
+            m_ShotLead = m_P.Lead;
+            m_OrbitFlipTimer = 0f;
+            m_OrbitSign = 1;
             m_Throttle = m_WantThrottle = 0f;
             m_WantFacing = Vector3.zero;
             m_DodgeTimer = m_UnstuckTimer = m_ShotCooldown = m_Hesitate = m_GoalTimer = m_CoverCooldown = 0f;
             m_PendingDodge = -1f;
-            m_Aiming = m_WantCover = m_EnemyChargeJudged = false;
+            m_Aiming = m_WantCover = false;
             // A short look around before the first move, and nobody fires the instant a round starts.
             m_ThinkTimer = Random.Range(.1f, .3f) + m_P.Reaction;
             m_OpeningDelay = .6f + m_P.Reaction + Random.Range(0f, .4f);
@@ -210,12 +222,9 @@ namespace Tanks.Complete
                 return;
             }
             float now = Time.time;
-            Vector3 p = m_Target.position;
-            m_TargetTrail.Add(new Vector4(p.x, p.y, p.z, now));
-            while (m_TargetTrail.Count > 2 && now - m_TargetTrail[1].w > m_P.Reaction + .8f)
-                m_TargetTrail.RemoveAt(0);
-            m_SeenPos = TrailAt(now - m_P.Reaction);
-            m_SeenVel = Flat(m_SeenPos - TrailAt(now - m_P.Reaction - .45f)) / .45f;
+            m_TargetTrail.Add(m_Target.position, now, m_P.Reaction + .8f);
+            m_SeenPos = m_TargetTrail.At(now - m_P.Reaction);
+            m_SeenVel = Flat(m_SeenPos - m_TargetTrail.At(now - m_P.Reaction - .45f)) / .45f;
 
             m_LosTimer -= dt;
             if (m_LosTimer <= 0f)
@@ -240,26 +249,19 @@ namespace Tanks.Complete
                     best = tank.transform;
                 }
             }
-            if (best == m_Target) return;
-            m_Target = best;
-            m_TargetTrail.Clear();
-            m_EnemyChargeJudged = false;
-            m_TargetBody = best != null ? best.GetComponent<Rigidbody>() : null;
-            m_TargetShooting = best != null ? best.GetComponent<TankShooting>() : null;
-            m_TargetHealth = best != null ? best.GetComponent<TankHealth>() : null;
+            if (best != m_Target) SetTarget(best);
         }
 
-        private Vector3 TrailAt(float time)
+        private void SetTarget(Transform target)
         {
-            for (int i = m_TargetTrail.Count - 1; i >= 0; i--)
-            {
-                if (m_TargetTrail[i].w > time) continue;
-                if (i == m_TargetTrail.Count - 1) return m_TargetTrail[i];
-                Vector4 a = m_TargetTrail[i], b = m_TargetTrail[i + 1];
-                float t = Mathf.InverseLerp(a.w, b.w, time);
-                return Vector3.Lerp(a, b, t);
-            }
-            return m_TargetTrail[0];
+            m_Target = target;
+            m_TargetTrail.Clear();
+            m_EnemyChargeJudged = false;
+            // Recheck visibility immediately, including after the same tank respawns.
+            m_HasLos = false;
+            m_LosTimer = 0f;
+            m_TargetShooting = target != null ? target.GetComponent<TankShooting>() : null;
+            m_TargetHealth = target != null ? target.GetComponent<TankHealth>() : null;
         }
 
         /// <summary>True when nothing solid but tanks lies between the two hull positions at gun height.</summary>
@@ -269,14 +271,26 @@ namespace Tanks.Complete
             Vector3 d = b - a;
             float len = d.magnitude;
             if (len < .01f) return true;
-            int n = Physics.RaycastNonAlloc(a, d / len, m_Hits, len, ~0, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < n; i++)
+            Vector3 direction = d / len;
+            int count = Physics.RaycastNonAlloc(a, direction, m_Hits, len, ~0, QueryTriggerInteraction.Ignore);
+            if (HasSolidObstacle(m_Hits, count)) return false;
+            if (count < m_Hits.Length) return true;
+
+            // NonAlloc may omit a wall when intersecting many tank colliders.
+            var allHits = Physics.RaycastAll(a, direction, len, ~0, QueryTriggerInteraction.Ignore);
+            return !HasSolidObstacle(allHits, allHits.Length);
+        }
+
+        private static bool HasSolidObstacle(RaycastHit[] hits, int count)
+        {
+            for (int i = 0; i < count; i++)
             {
-                var body = m_Hits[i].collider.attachedRigidbody;
-                if (body != null && body.GetComponent<TankMovement>() != null) continue;
-                return false;
+                var collider = hits[i].collider;
+                if (collider == null) continue;
+                var body = collider.attachedRigidbody;
+                if (body == null || body.GetComponent<TankMovement>() == null) return true;
             }
-            return true;
+            return false;
         }
 
         private void WatchThreats(float dt)
@@ -292,7 +306,7 @@ namespace Tanks.Complete
             if (m_TargetShooting != null)
             {
                 if (!m_TargetShooting.IsCharging) m_EnemyChargeJudged = false;
-                else if (!m_EnemyChargeJudged)
+                else if (m_HasLos && !m_EnemyChargeJudged)
                 {
                     Vector3 toMe = Flat(transform.position - m_Target.position);
                     if (toMe.magnitude < m_MaxRange * 1.1f && Vector3.Angle(Flat(m_Target.forward), toMe) < 14f)
@@ -421,7 +435,7 @@ namespace Tanks.Complete
             ChooseFiringSpot();
         }
 
-        private void SetGoal(Goal goal, NavMeshPath path)
+        private void SetGoal(Goal goal, Vector3[] path)
         {
             if (goal != m_Goal) m_GoalTimer = 0f;
             m_Goal = goal;
@@ -441,17 +455,17 @@ namespace Tanks.Complete
             Vector3 fromEnemy = Flat(transform.position - enemy);
             fromEnemy = fromEnemy.sqrMagnitude > .01f ? fromEnemy.normalized : -Flat(m_Target.forward).normalized;
 
-            NavMeshPath best = null;
+            Vector3[] best = null;
             bool bestSees = false;
             float bestScore = float.MaxValue;
             foreach (float angle in SpotAngles)
             {
-                foreach (float rangeScale in new[] { 1f, .7f })
+                foreach (float rangeScale in FiringRangeScales)
                 {
                     float r = preferred * rangeScale;
                     Vector3 spot = enemy + Quaternion.AngleAxis(angle, Vector3.up) * fromEnemy * r;
                     if (!NavMesh.SamplePosition(spot, out var hit, 4f, NavMesh.AllAreas)) continue;
-                    if (!PathTo(hit.position, out var path, out float length)) continue;
+                    if (!PathTo(hit.position, out float length)) continue;
                     bool sees = ClearShot(hit.position, enemy);
                     float score = length + Mathf.Abs(FlatDist(hit.position, enemy) - preferred) * .3f;
                     if (sees) score -= 12f;
@@ -461,34 +475,34 @@ namespace Tanks.Complete
                     score += Random.Range(0f, 2.5f);
                     if (score >= bestScore) continue;
                     bestScore = score;
-                    best = path;
+                    best = CopyCandidateCorners();
                     bestSees = sees;
                 }
             }
             // No reachable spot sees the enemy: push towards it, the shot opens up on the way.
             if (!bestSees && NavMesh.SamplePosition(enemy, out var e, 3f, NavMesh.AllAreas) &&
-                PathTo(e.position, out var direct, out _))
-                best = direct;
+                PathTo(e.position, out _))
+                best = CopyCandidateCorners();
             SetGoal(Goal.Engage, best);
         }
 
         private bool TryFindCover()
         {
             Vector3 enemy = m_SeenPos;
-            NavMeshPath best = null;
+            Vector3[] best = null;
             float bestScore = float.MaxValue;
             for (int i = 0; i < 10; i++)
             {
                 Vector3 dir = Quaternion.AngleAxis(i * 36f + Random.Range(-10f, 10f), Vector3.up) * Vector3.forward;
-                foreach (float r in new[] { 6f, 10f })
+                foreach (float r in CoverRadii)
                 {
                     if (!NavMesh.SamplePosition(transform.position + dir * r, out var hit, 2f, NavMesh.AllAreas)) continue;
                     if (FlatDist(hit.position, enemy) < 8f || ClearShot(hit.position, enemy)) continue;
-                    if (!PathTo(hit.position, out var path, out float length) || length > 16f) continue;
+                    if (!PathTo(hit.position, out float length) || length > 16f) continue;
                     float score = length - FlatDist(hit.position, enemy) * .3f + Random.Range(0f, 2f);
                     if (score >= bestScore) continue;
                     bestScore = score;
-                    best = path;
+                    best = CopyCandidateCorners();
                 }
             }
             if (best == null) return false;
@@ -505,7 +519,7 @@ namespace Tanks.Complete
             bool brawling = enemyDist < 10f && m_HasLos && hp > .5f;
 
             PowerUp best = null;
-            NavMeshPath bestPath = null;
+            Vector3[] bestPath = null;
             float bestScore = float.MaxValue;
             var pickups = PowerUp.ActivePowerUps;
             for (int i = 0; i < pickups.Count; i++)
@@ -517,7 +531,7 @@ namespace Tanks.Complete
                 Vector3 at = pickup.transform.position;
                 if (FlatDist(at, transform.position) > PowerUpSearchRadius) continue;
                 if (!NavMesh.SamplePosition(at, out var hit, 2f, NavMesh.AllAreas) || FlatDist(hit.position, at) > 1f) continue;
-                if (!PathTo(hit.position, out var path, out float length) || length > PowerUpSearchRadius * 1.4f) continue;
+                if (!PathTo(hit.position, out float length) || length > PowerUpSearchRadius * 1.4f) continue;
                 if (brawling && !healing && length > 6f) continue;
                 // Don't race the enemy to a pickup it will clearly reach first.
                 if (m_Target != null && FlatDist(m_SeenPos, at) < length * .6f && !healing) continue;
@@ -525,7 +539,7 @@ namespace Tanks.Complete
                 if (score >= bestScore) continue;
                 bestScore = score;
                 best = pickup;
-                bestPath = path;
+                bestPath = CopyCandidateCorners();
             }
             if (best == null) return false;
             m_PowerUpTarget = best;
@@ -563,9 +577,9 @@ namespace Tanks.Complete
             // where the route goes next
             Vector3 moveDir = Vector3.zero;
             float remaining = 0f;
-            if (m_Path != null && m_Path.corners != null)
+            var corners = m_Path;
+            if (corners != null)
             {
-                var corners = m_Path.corners;
                 while (m_Corner < corners.Length && FlatDist(pos, corners[m_Corner]) < 1.2f) m_Corner++;
                 if (m_Corner < corners.Length)
                 {
@@ -620,7 +634,9 @@ namespace Tanks.Complete
                     m_WantFacing = moveDir;
                     m_WantThrottle = dot > .75f ? 1f : Mathf.Clamp01((dot - .1f) / .65f);
                 }
-                if (remaining < 2.5f) m_WantThrottle *= Mathf.Lerp(.35f, 1f, remaining / 2.5f);
+                if (m_Movement != null && m_Movement.OnSnow)
+                    m_WantThrottle = SnowTraction.ApproachThrottle(m_WantThrottle, remaining, m_Movement.m_Speed, m_P.Speed);
+                else if (remaining < 2.5f) m_WantThrottle *= Mathf.Lerp(.35f, 1f, remaining / 2.5f);
                 // A shell is about to land on the route: wait for it instead of driving into it.
                 if (Time.time < m_DangerUntil)
                 {
@@ -766,7 +782,8 @@ namespace Tanks.Complete
             float dt = Time.fixedDeltaTime;
 
             // Throttle builds up and dies off like a player's thumb on the stick.
-            m_Throttle = Mathf.MoveTowards(m_Throttle, m_WantThrottle, dt * 4.5f);
+            m_Throttle = m_Movement.OnSnow ? m_WantThrottle :
+                Mathf.MoveTowards(m_Throttle, m_WantThrottle, dt * 4.5f);
             Vector3 forward = Flat(rb.rotation * Vector3.forward).normalized;
 
             if (m_WantFacing.sqrMagnitude > .01f)
@@ -776,22 +793,49 @@ namespace Tanks.Complete
                 angle = Mathf.Clamp(angle, -step, step);
                 if (Mathf.Abs(angle) > .0001f) rb.MoveRotation(rb.rotation * Quaternion.AngleAxis(angle, Vector3.up));
             }
-            if (Mathf.Abs(m_Throttle) > .001f)
+            if (m_Movement.OnSnow)
+            {
+                // TankMovement runs first and has already assigned this tick's knockback.
+                if (!rb.isKinematic)
+                    rb.linearVelocity += m_Movement.SnowVelocity(forward * (m_Throttle * m_Movement.m_Speed * m_P.Speed));
+            }
+            else if (Mathf.Abs(m_Throttle) > .001f)
                 rb.MovePosition(rb.position + forward * (m_Throttle * m_Movement.m_Speed * m_P.Speed * dt));
         }
 
         // ---------------------------------------------------------------- helpers
 
-        private bool PathTo(Vector3 destination, out NavMeshPath path, out float length)
+        private bool PathTo(Vector3 destination, out float length)
         {
-            path = new NavMeshPath();
             length = 0f;
-            if (!NavMesh.SamplePosition(transform.position, out var start, 3f, NavMesh.AllAreas) ||
-                !NavMesh.CalculatePath(start.position, destination, NavMesh.AllAreas, path) ||
-                path.status != NavMeshPathStatus.PathComplete || path.corners.Length < 2)
+            if (!NavMesh.SamplePosition(transform.position, out var start, 3f, NavMesh.AllAreas))
                 return false;
-            for (int i = 1; i < path.corners.Length; i++) length += Vector3.Distance(path.corners[i - 1], path.corners[i]);
+
+            m_CandidatePath ??= new NavMeshPath();
+            if (!NavMesh.CalculatePath(start.position, destination, NavMesh.AllAreas, m_CandidatePath) ||
+                m_CandidatePath.status != NavMeshPathStatus.PathComplete)
+                return false;
+
+            m_CandidateCornerCount = m_CandidatePath.GetCornersNonAlloc(m_CandidateCorners);
+            while (m_CandidateCornerCount >= m_CandidateCorners.Length)
+            {
+                // A full buffer may mean the path was truncated. Retry with room to spare.
+                System.Array.Resize(ref m_CandidateCorners, m_CandidateCorners.Length * 2);
+                m_CandidateCornerCount = m_CandidatePath.GetCornersNonAlloc(m_CandidateCorners);
+            }
+            if (m_CandidateCornerCount < 2) return false;
+
+            for (int i = 1; i < m_CandidateCornerCount; i++)
+                length += Vector3.Distance(m_CandidateCorners[i - 1], m_CandidateCorners[i]);
             return true;
+        }
+
+        private Vector3[] CopyCandidateCorners()
+        {
+            // Later candidate searches must not overwrite the route used by steering.
+            var corners = new Vector3[m_CandidateCornerCount];
+            System.Array.Copy(m_CandidateCorners, corners, corners.Length);
+            return corners;
         }
 
         private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);

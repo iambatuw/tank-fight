@@ -1,4 +1,5 @@
 ﻿using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
@@ -66,12 +67,18 @@ namespace Tanks.Complete
             m_SpecialShellMultiplier = 1.0f;
         }
 
-        private void OnDisable()
+        private void OnDisable() => CancelCharge();
+
+        internal void CancelCharge()
         {
-            // A round can end mid-charge; don't leave the charging sound looping.
+            // A round or a pause can interrupt a charge before the button is released.
             if (m_IsCharging && m_ShootingAudio != null && m_ShootingAudio.clip == m_ChargingClip)
                 m_ShootingAudio.Stop();
             m_IsCharging = false;
+            m_Fired = true;
+            m_CurrentLaunchForce = m_MinLaunchForce;
+            if (m_AimSlider != null)
+                m_AimSlider.value = m_BaseMinLaunchForce;
         }
 
         private void Awake()
@@ -112,7 +119,7 @@ namespace Tanks.Complete
         }
 
         /// <summary>
-        /// Used by AI to start charging
+        /// Begin a shot for a player or bot, respecting the same cooldown.
         /// </summary>
         public void StartCharging()
         {
@@ -166,7 +173,6 @@ namespace Tanks.Complete
         {
             if (fireAction == null) return;
 
-            // if there is a cooldown timer, decrement it
             // The slider should have a default value of the minimum launch force.
             if (m_AimSlider != null)
                 m_AimSlider.value = m_BaseMinLaunchForce;
@@ -178,20 +184,17 @@ namespace Tanks.Complete
                 m_CurrentLaunchForce = m_MaxLaunchForce;
                 Fire ();
             }
-            // Otherwise, if the fire button has just started being pressed...
-            else if (m_ShotCooldownTimer <= 0 && fireAction.WasPressedThisFrame())
+            // A release followed by a new press in one input update still ends the old shot.
+            else if (m_IsCharging && fireAction.WasReleasedThisFrame())
             {
-                // ... reset the fired flag and reset the launch force.
-                m_Fired = false;
-                m_IsCharging = true;
-                m_CurrentLaunchForce = m_MinLaunchForce;
-
-                // Change the clip to the charging clip and start it playing.
-                if (m_ShootingAudio != null && m_ChargingClip != null)
-                {
-                    m_ShootingAudio.clip = m_ChargingClip;
-                    m_ShootingAudio.Play ();
-                }
+                StopCharging();
+            }
+            else if (fireAction.WasPressedThisFrame())
+            {
+                StartCharging();
+                // A quick tap can begin and end between two rendered frames.
+                if (fireAction.WasReleasedThisFrame() && !fireAction.IsPressed())
+                    StopCharging();
             }
             // Otherwise, if the fire button is being held and the shell hasn't been launched yet...
             else if (fireAction.IsPressed() && m_IsCharging && !m_Fired)
@@ -201,12 +204,6 @@ namespace Tanks.Complete
 
                 if (m_AimSlider != null)
                     m_AimSlider.value = m_CurrentLaunchForce;
-            }
-            // Otherwise, if the fire button is released and the shell hasn't been launched yet...
-            else if (fireAction.WasReleasedThisFrame() && m_IsCharging && !m_Fired)
-            {
-                // ... launch the shell.
-                Fire ();
             }
         }
 
@@ -226,6 +223,8 @@ namespace Tanks.Complete
                 Instantiate (m_Shell, spawnTransform.position, spawnTransform.rotation) as Rigidbody;
 
             if (shellInstance == null) return;
+            if (shellInstance.gameObject.scene != gameObject.scene)
+                SceneManager.MoveGameObjectToScene(shellInstance.gameObject, gameObject.scene);
 
             // Set the shell's velocity to the launch force in the fire position's forward direction.
             shellInstance.linearVelocity = m_CurrentLaunchForce * spawnTransform.forward;

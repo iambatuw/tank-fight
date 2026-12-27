@@ -37,3 +37,8 @@ credentials.json
 /UI-Preview/solo-camera-1080p.png
 /UI-Preview/solo-camera-centered.png
 *.blend1
+
+# Unity dışında çalışan regresyon testleri
+!/Tests/TankDuel.Checks.csproj
+/Tests/bin/
+/Tests/obj/

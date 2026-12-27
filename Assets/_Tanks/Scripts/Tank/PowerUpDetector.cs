@@ -13,6 +13,7 @@ namespace Tanks.Complete
         private TankMovement m_TankMovement;
         private TankHealth m_TankHealth;
         private PowerUpHUD m_PowerUpHUD;
+        private GameManager m_GameManager;
         private float m_ActiveSpeedBoost;
         private float m_ActiveTurnBoost;
         private float m_ActiveCooldownFactor = 1f;
@@ -20,8 +21,11 @@ namespace Tanks.Complete
         private bool m_InvincibilityApplied;
 
         public bool CanCollectPowerUp => isActiveAndEnabled && !m_HasActivePowerUp &&
-            m_TankHealth != null && m_TankHealth.CurrentHealth > 0f;
+            m_TankHealth != null && m_TankHealth.CurrentHealth > 0f &&
+            (m_GameManager == null || m_GameManager.IsRoundPlaying);
         public float ShootingCooldownMultiplier => Mathf.Max(0.05f, m_ActiveCooldownFactor);
+
+        internal void SetGameManager(GameManager manager) => m_GameManager = manager;
 
         private void Awake()
         {

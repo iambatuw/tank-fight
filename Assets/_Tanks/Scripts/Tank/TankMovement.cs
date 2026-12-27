@@ -49,6 +49,9 @@ namespace Tanks.Complete
 
         private Vector3 m_RequestedDirection;       // In Direct Control mode, store the direction the user *wants* to go toward
         
+        internal bool OnSnow { get; private set; }
+        private Vector3 m_TrackVelocity;
+
         private void Awake ()
         {
             m_Rigidbody = GetComponent<Rigidbody> ();
@@ -65,6 +68,8 @@ namespace Tanks.Complete
             if (m_Rigidbody != null) m_Rigidbody.isKinematic = false;
 
             // Also reset the input values and explosion force.
+            OnSnow = gameObject.scene.name == DuelArenaCatalog.Arctic;
+            m_TrackVelocity = Vector3.zero;
             m_MovementInputValue = 0f;
             m_TurnInputValue = 0f;
             m_ExplosionForceValue = Vector3.zero;
@@ -270,11 +275,30 @@ namespace Tanks.Complete
             // Apply this movement to the rigidbody's position.
             if (m_Rigidbody != null)
             {
+                if (OnSnow)
+                    movement = SnowVelocity(movement);
                 m_Rigidbody.linearVelocity = movement + m_ExplosionForceValue;
             }
             m_ExplosionForceValue = Vector3.Lerp(m_ExplosionForceValue, Vector3.zero, Time.deltaTime * 3f); // 3f = braking speed
         }
 
+
+        // Store track motion separately so a shell impact never becomes engine thrust.
+        internal Vector3 SnowVelocity(Vector3 target)
+        {
+            m_TrackVelocity = SnowTraction.Step(m_TrackVelocity, target, m_Speed, Time.fixedDeltaTime);
+            return m_TrackVelocity;
+        }
+
+        private void OnCollisionEnter(Collision hit) => RemoveBlockedMotion(hit);
+        private void OnCollisionStay(Collision hit) => RemoveBlockedMotion(hit);
+
+        private void RemoveBlockedMotion(Collision hit)
+        {
+            if (!OnSnow) return;
+            for (int i = 0; i < hit.contactCount; i++)
+                m_TrackVelocity = SnowTraction.Clip(m_TrackVelocity, hit.GetContact(i).normal);
+        }
 
         private void Turn ()
         {

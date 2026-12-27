@@ -252,23 +252,19 @@ public static class TankDuelData
 
     public static int Coins
     {
-        get
-        {
-            if (PlayerPrefs.GetInt("TankDuel.CoinsInitialized", 0) == 0)
-            {
-                PlayerPrefs.SetInt("TankDuel.CoinsInitialized", 1);
-                PlayerPrefs.SetInt("TankDuel.Coins", 0);
-                PlayerPrefs.Save();
-                return 0;
-            }
-            return PlayerPrefs.GetInt("TankDuel.Coins", 0);
-        }
+        get => Mathf.Max(0, PlayerPrefs.GetInt("TankDuel.Coins", 0));
         set
         {
-            PlayerPrefs.SetInt("TankDuel.CoinsInitialized", 1);
-            PlayerPrefs.SetInt("TankDuel.Coins", Mathf.Max(0, value));
+            SetBalance(value);
             PlayerPrefs.Save();
         }
+    }
+
+    private static void SetBalance(int value)
+    {
+        // Older builds expect the marker. A missing marker must never erase an existing balance.
+        PlayerPrefs.SetInt("TankDuel.CoinsInitialized", 1);
+        PlayerPrefs.SetInt("TankDuel.Coins", Mathf.Max(0, value));
     }
 
     public static void AddCoins(int amount)
@@ -279,18 +275,6 @@ public static class TankDuelData
         }
     }
 
-    public static bool TrySpendCoins(int amount)
-    {
-        if (amount < 0) return false;
-        if (amount == 0) return true;
-        if (Coins >= amount)
-        {
-            Coins -= amount;
-            return true;
-        }
-        return false;
-    }
-
     public static bool IsTankUnlocked(int index)
     {
         if (index == 0) return true;
@@ -298,20 +282,26 @@ public static class TankDuelData
         return PlayerPrefs.GetInt("TankDuel.UnlockedTank_" + index, 0) == 1;
     }
 
-    public static void UnlockTank(int index)
+    public static bool TryBuyTank(int index)
     {
-        if (index > 0 && index < TankDuel.Archetypes.Length)
-        {
-            PlayerPrefs.SetInt("TankDuel.UnlockedTank_" + index, 1);
-            PlayerPrefs.Save();
-        }
+        if (index < 0 || index >= TankDuel.Archetypes.Length) return false;
+        if (IsTankUnlocked(index)) return true;
+
+        int price = TankDuel.Archetypes[index].price;
+        int balance = Coins;
+        if (price < 0 || balance < price) return false;
+
+        SetBalance(balance - price);
+        PlayerPrefs.SetInt("TankDuel.UnlockedTank_" + index, 1);
+        PlayerPrefs.Save();
+        return true;
     }
 
     public static int Player1TankIndex
     {
         get
         {
-            int idx = Mathf.Clamp(PlayerPrefs.GetInt("TankDuel.P1Tank", 0), 0, TankDuel.Archetypes.Length - 1);
+            int idx = PlayerPrefs.GetInt("TankDuel.P1Tank", 0);
             return IsTankUnlocked(idx) ? idx : 0;
         }
         set
@@ -328,7 +318,7 @@ public static class TankDuelData
     {
         get
         {
-            int idx = Mathf.Clamp(PlayerPrefs.GetInt("TankDuel.P2Tank", 0), 0, TankDuel.Archetypes.Length - 1);
+            int idx = PlayerPrefs.GetInt("TankDuel.P2Tank", 0);
             return IsTankUnlocked(idx) ? idx : 0;
         }
         set
@@ -373,15 +363,19 @@ public static class TankDuelData
 
     public static int SelectBotTank(int difficulty)
     {
+        int tank = PlanBotTank(difficulty);
+        RecordMatchStart(null, tank);
+        return tank;
+    }
+
+    internal static int PlanBotTank(int difficulty)
+    {
         var pool = BotTankPools[Mathf.Clamp(difficulty, 0, 2)];
         int previous = PlayerPrefs.GetInt("TankDuel.LastBotTank", -1);
         int excluded = Array.IndexOf(pool, previous);
         int choice = UnityEngine.Random.Range(0, pool.Length - (excluded >= 0 ? 1 : 0));
         if (excluded >= 0 && choice >= excluded) choice++;
-        int tank = pool[choice];
-        PlayerPrefs.SetInt("TankDuel.LastBotTank", tank);
-        PlayerPrefs.Save();
-        return tank;
+        return pool[choice];
     }
 
     public static int SelectedArena
@@ -392,37 +386,29 @@ public static class TankDuelData
 
     public static int SelectRandomArena(int arenaCount)
     {
-        // Shuffle bag: every arena comes up once, in a fresh random order, before any arena repeats,
-        // and a new bag never opens with the arena that was just played. The bag survives restarts.
-        if (arenaCount < 1) throw new ArgumentOutOfRangeException(nameof(arenaCount));
-        int previous = PlayerPrefs.GetInt("TankDuel.LastRandomArena", -1);
-        var bag = new List<int>();
-        foreach (var part in PlayerPrefs.GetString("TankDuel.ArenaBag", "").Split(','))
+        var draw = PlanArena(arenaCount).Value;
+        RecordMatchStart(draw, -1);
+        return draw.Index;
+    }
+
+    internal static DuelArenaDraw? PlanArena(int arenaCount, Predicate<int> available = null) =>
+        DuelArenaDraw.Plan(arenaCount, PlayerPrefs.GetInt("TankDuel.LastRandomArena", -1),
+            PlayerPrefs.GetString("TankDuel.ArenaBag", ""), UnityEngine.Random.Range, available);
+
+    internal static void RecordMatchStart(DuelArenaDraw? arena, int botTank)
+    {
+        if (botTank >= 0)
+            PlayerPrefs.SetInt("TankDuel.LastBotTank", botTank);
+        if (arena.HasValue)
         {
-            if (int.TryParse(part, out int index) && index >= 0 && index < arenaCount && !bag.Contains(index))
-                bag.Add(index);
+            PlayerPrefs.SetString("TankDuel.ArenaBag", arena.Value.Remaining);
+            PlayerPrefs.SetInt("TankDuel.LastRandomArena", arena.Value.Index);
+            SelectedArena = arena.Value.Index; // Flush the full selection in one save.
         }
-        bag.Remove(previous);
-        if (bag.Count == 0)
+        else if (botTank >= 0)
         {
-            for (int i = 0; i < arenaCount; i++) bag.Add(i);
-            for (int i = bag.Count - 1; i > 0; i--)
-            {
-                int j = UnityEngine.Random.Range(0, i + 1);
-                (bag[i], bag[j]) = (bag[j], bag[i]);
-            }
-            if (bag.Count > 1 && bag[0] == previous)
-            {
-                int j = UnityEngine.Random.Range(1, bag.Count);
-                (bag[0], bag[j]) = (bag[j], bag[0]);
-            }
+            PlayerPrefs.Save();
         }
-        int chosen = bag[0];
-        bag.RemoveAt(0);
-        PlayerPrefs.SetString("TankDuel.ArenaBag", string.Join(",", bag));
-        PlayerPrefs.SetInt("TankDuel.LastRandomArena", chosen);
-        SelectedArena = chosen;
-        return chosen;
     }
 
     public static int DurationIndex

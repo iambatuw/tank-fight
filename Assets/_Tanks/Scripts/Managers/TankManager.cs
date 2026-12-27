@@ -41,6 +41,8 @@ namespace Tanks.Complete
             m_Movement = m_Instance.GetComponent<TankMovement> ();
             m_Shooting = m_Instance.GetComponent<TankShooting> ();
             m_AI = m_Instance.GetComponent<TankAI> ();
+            if (m_Instance.TryGetComponent<PowerUpDetector>(out var detector))
+                detector.SetGameManager(manager);
             var canvasComp = m_Instance.GetComponentInChildren<Canvas> ();
             m_CanvasGameObject = canvasComp != null ? canvasComp.gameObject : null;
 
@@ -56,6 +58,8 @@ namespace Tanks.Complete
                 m_Movement.m_IsComputerControlled = m_ComputerControlled;
                 m_Movement.m_PlayerNumber = m_PlayerNumber;
                 m_Movement.ControlIndex = ControlIndex;
+                if (m_Instance.scene.name == DuelArenaCatalog.Arctic && !m_Instance.TryGetComponent<SnowTracks>(out _))
+                    m_Instance.AddComponent<SnowTracks>();
             }
             if (m_Shooting != null)
                 m_Shooting.m_IsComputerControlled = m_ComputerControlled;
@@ -104,6 +108,12 @@ namespace Tanks.Complete
             }
         }
 
+
+        internal void CancelPlayerCharge()
+        {
+            if (!m_ComputerControlled && m_Shooting != null)
+                m_Shooting.CancelCharge();
+        }
 
         // Used during the phases of the game where the player shouldn't be able to control their tank.
         public void DisableControl ()

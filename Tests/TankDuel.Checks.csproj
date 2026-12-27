@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RunWorkingDirectory>$(MSBuildProjectDirectory)/..</RunWorkingDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Compile current sources. Never load the previously built Assembly-CSharp.dll. -->
+    <Compile Include="../Assets/**/*.cs" Exclude="../Assets/**/Editor/**/*.cs" />
+    <Compile Include="../Assets/Editor/*Checks.cs" />
+    <Reference Include="../Build/TankDuel_Data/Managed/Unity*.dll" />
+  </ItemGroup>
+</Project>

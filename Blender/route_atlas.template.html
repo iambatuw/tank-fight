@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tank Düellosu · Rota planı</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0e1722;color:#f3f5ef;font:16px system-ui,sans-serif;color-scheme:dark}
+main{max-width:1280px;margin:auto;padding:clamp(20px,3vw,48px) 32px}
+header,nav,.row,.toolbar,.legend,.switch,.compare{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,.toolbar{justify-content:space-between}
+header{padding-bottom:22px;border-bottom:1px solid #364655;margin-bottom:24px}
+h1{font-size:clamp(26px,4vw,40px);letter-spacing:-.04em;margin:4px 0}
+small{color:#ffbc66;letter-spacing:.16em;font-weight:750}
+button,.switch span{font:inherit;color:inherit;cursor:pointer;background:#213041;border:1px solid #425463;border-radius:8px;padding:10px 15px}
+button:hover,.switch span:hover{border-color:white}
+button:focus-visible,.switch input:focus-visible+span,input:focus-visible{outline:3px solid #6ce3d3;outline-offset:3px}
+button[aria-pressed=true]{color:#101923;background:#ffbc66;border-color:transparent;font-weight:700}
+section{display:grid;grid-template-columns:minmax(0,1fr) 298px;gap:32px}
+.toolbar{font-size:14px;margin-bottom:16px;gap:12px}
+.switch{gap:0}
+.switch label{position:relative}
+.switch input{position:absolute;opacity:0}
+.switch span{display:block;padding:8px 14px;border-radius:0}
+.switch label:first-child span{border-radius:8px 0 0 8px}
+.switch label:last-child span{border-radius:0 8px 8px 0}
+.switch input:checked+span{background:#cde7eb;color:#172634;border-color:#cde7eb;font-weight:700}
+.compare{cursor:pointer;color:#dfecf4}
+.compare input{width:18px;height:18px;accent-color:#ffba60;margin:0}
+#board{position:relative;border-radius:14px;overflow:hidden;background:#243c49;isolation:isolate}
+#art{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+#plan{display:block;width:100%;touch-action:manipulation}
+#plan [data-button]{cursor:pointer}
+#plan [data-button]:hover circle{stroke:white;stroke-width:.45}
+.legend{gap:18px;margin:14px 0;color:#bdcdd6;font-size:14px}
+.legend span{display:flex;align-items:center;gap:7px}
+[hidden]{display:none!important}
+.key{width:24px;border-top:3px solid #ffbc66}
+.rival{border-top:3px dashed #fc93ad}
+.plus{font-size:21px;line-height:1;font-weight:700;color:#51d7c4}
+h2{font-size:17px;margin:0 0 12px}
+#starts{display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:24px}
+#targets button{width:100%;display:flex;justify-content:space-between;margin-bottom:8px;font-variant-numeric:tabular-nums}
+p,footer{font-size:14px;color:#bdcdd6;line-height:1.55}
+#summary{padding:14px 0;margin:17px 0 0;border-top:1px solid #364655}
+#length{display:block;color:#ffcf8a;font-size:22px;font-weight:700;margin-bottom:5px;letter-spacing:-.03em}
+#note{margin:0}
+footer{border-top:1px solid #364655;padding-top:16px;margin-top:22px}
+@media(max-width:920px){
+ main{padding:20px 14px}
+ header{gap:14px;padding-bottom:16px;margin-bottom:16px}
+ section{grid-template-columns:1fr;gap:8px}
+ nav button{padding:9px 12px;font-size:14px}
+ #targets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ #targets button{margin:0;padding:11px 10px;font-size:14px}
+ #starts{margin-bottom:14px}
+ .legend{gap:12px;font-size:13px}
+}
+@media(max-width:390px){#targets{grid-template-columns:1fr}.switch span{padding:7px 10px}}
+</style>
+<main>
+<header>
+  <div><small>TANK DÜELLOSU</small><h1>Rota planı</h1></div>
+  <nav id="maps" aria-label="Harita"></nav>
+</header>
+<section>
+  <div>
+    <div class="toolbar">
+      <div class="switch" role="radiogroup" aria-label="Görünüm">
+        <label><input type="radio" name="view" id="terrain" checked><span>Arena</span></label>
+        <label><input type="radio" name="view" id="diagram"><span>Siperler</span></label>
+      </div>
+      <label class="compare"><input type="checkbox" id="compare">Rakip rotası</label>
+    </div>
+    <div id="board">
+      <img id="art" alt="">
+      <svg id="plan" viewBox="-49 -31.36 98 62.72" role="img" aria-label="Arena ve seçili güzergâh"></svg>
+    </div>
+    <div class="legend">
+      <span><b class="key"></b>Sen</span>
+      <span id="other" hidden><b class="key rival"></b>Rakip</span>
+      <span><b class="plus">+</b>Güçlendirme</span>
+    </div>
+    <p id="note"></p>
+  </div>
+  <aside>
+    <h2>Başlangıç noktası</h2><div id="starts" class="row"></div>
+    <h2>Güçlendirme noktası</h2><div id="targets"></div>
+    <div id="summary" aria-live="polite">
+      <span id="length"></span><span id="comparison"></span>
+      <p id="nearest"></p>
+    </div>
+  </aside>
+</section>
+<footer>Yollar FBX çarpışma kutularından 0,5 metrelik ızgarada hesaplandı. Siperlerin çevresinde iki metre boşluk bırakıldı. Mesafeler tankın dönüş süresini, ivmesini ve diğer araçları hesaba katmaz.</footer>
+</main>
+<script>
+const data=/*DATA*/;
+const el=id=>document.getElementById(id);
+const directions=['Batı','Doğu','Güney','Kuzey'];
+const metres=n=>n.toFixed(2).replace('.',',')+' m';
+let map=data.maps.length-1,start=0,target=1;
+function choices(id,labels,active,change){
+  const panel=el(id);
+  if(!panel.children.length) labels.forEach((_,i)=>{
+    const b=document.createElement('button');
+    b.onclick=()=>{change(i);draw();};
+    panel.append(b);
+  });
+  labels.forEach((label,i)=>{
+    const b=panel.children[i];
+    b.replaceChildren(...label.map(value=>{
+      const span=document.createElement('span');
+      span.textContent=value;
+      return span;
+    }));
+    b.setAttribute('aria-pressed',i===active);
+  });
+}
+function draw(){
+  const arena=data.maps[map], routes=arena.paths[start], route=routes[target];
+  const rival=start^1, alternative=arena.paths[rival][target], compare=el('compare').checked;
+  const terrain=el('terrain').checked, view=data.view;
+  const y=n=>-n*(terrain?view.yScale:1);
+  choices('maps',data.maps.map(m=>[m.title]),map,i=>map=i);
+  choices('starts',data.starts.map((_,i)=>[String(i+1)]),start,i=>start=i);
+  choices('targets',routes.map((r,i)=>[directions[i],metres(r.length)]),target,i=>target=i);
+  const near=routes.indexOf(routes.reduce((a,b)=>a.length<b.length?a:b));
+  el('length').textContent=directions[target]+' · '+metres(route.length);
+  el('nearest').textContent=(start+1)+'. başlangıca en yakın nokta '+directions[near]+' ('+metres(routes[near].length)+').';
+  const difference=Math.round((alternative.length-route.length)*100)/100;
+  const advantage=difference===0?'İki rota eşit uzunlukta.':
+    (difference>0?'Senin rotan ':'Rakibin rotası ')+metres(Math.abs(difference))+' daha kısa.';
+  el('comparison').textContent=compare?'Rakip '+(rival+1)+'. noktadan '+metres(alternative.length)+' yol alır. '+advantage:'';
+  el('other').hidden=!compare;
+  el('note').textContent=terrain?'Haritadaki numaralardan ve artılardan da seçim yapabilirsin.':
+    'Açık gri alanlar siperleri, çevrelerindeki koyu şeritler tank için ayrılan payı gösterir.';
+  const svg=el('plan'), art=el('art');
+  art.hidden=!terrain;
+  if(art.dataset.map!==String(map)){art.src=arena.preview;art.dataset.map=map;}
+  svg.setAttribute('aria-label',arena.title+' · '+(start+1)+'. başlangıçtan '+directions[target]+' noktasına '+metres(route.length));
+  svg.setAttribute('viewBox',terrain?[-view.width/2,-view.height/2,view.width,view.height].join(' '):'-36 -30 72 60');
+  let shapes=terrain?'<rect x="-49" y="-31.36" width="98" height="62.72" fill="#061426" opacity=".17"/>':
+    '<defs><pattern id="grid" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 5V0H5" fill="none" stroke="#43606b" stroke-width=".12"/></pattern></defs><rect x="-36" y="-30" width="72" height="60" fill="url(#grid)"/>';
+  if(!terrain) for(const pad of [2,0]) for(const [l,r,b,t] of arena.boxes){
+    shapes+='<rect x="'+(l-pad)+'" y="'+(-t-pad)+'" width="'+(r-l+2*pad)+'" height="'+(t-b+2*pad)+'" rx=".4" fill="'+(pad?'#172532':'#829caf')+'"/>';
+  }
+  function line(path,enemy){
+    const points=path.map(([x,v])=>[x,y(v)].join(',')).join(' ');
+    return '<polyline points="'+points+'" fill="none" stroke="'+(enemy?'#fc93ad':'#ffbc66')+'" stroke-width=".64" stroke-linejoin="round" stroke-linecap="round"'+(enemy?' stroke-dasharray="1.25 1.2"':'')+'/>';
+  }
+  if(compare)shapes+=line(alternative.path,true);
+  shapes+=line(route.path,false);
+  const size=terrain?1.19:1;
+  data.starts.forEach(([x,v],i)=>{
+    const color=i===start?'#ffbc66':compare&&i===rival?'#fc93ad':'#dbebf1';
+    shapes+='<g data-button="starts" data-index="'+i+'" transform="translate('+x+' '+y(v)+') scale('+size+')"><circle r="1.85" stroke="#101923" stroke-width=".21" fill="'+color+'"/><text y=".76" text-anchor="middle" font-size="2.2" font-weight="700" fill="#101923">'+(i+1)+'</text></g>';
+  });
+  data.supplies.forEach(([x,v],i)=>{
+    shapes+='<g data-button="targets" data-index="'+i+'" transform="translate('+x+' '+y(v)+') scale('+size+')"><circle r="1.65" fill="#101923" stroke="'+(i===target?'#ffbc66':'#51d7c4')+'" stroke-width=".34"/><path d="M-1 0H1M0 -1V1" stroke="#51d7c4" stroke-width=".48"/></g>';
+  });
+  svg.innerHTML=shapes;
+}
+el('plan').addEventListener('click',e=>{
+  const item=e.target.closest('[data-button]');
+  if(item) el(item.dataset.button).children[Number(item.dataset.index)].click();
+});
+for(const id of ['terrain','diagram','compare'])el(id).addEventListener('change',draw);
+draw();
+</script>
+</html>
