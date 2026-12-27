@@ -900,8 +900,8 @@ public partial class TankDuel : MonoBehaviour
         }
         else
         {
-            HideAllMenuPanels();
-            LoadArena(ArenaScenes[chosen], true);
+            if (!LoadArena(ArenaScenes[chosen], true))
+                isStartingMatch = false;
         }
     }
 
@@ -1572,7 +1572,6 @@ public partial class TankDuel : MonoBehaviour
     {
         if (DuelSceneTransition.IsLoading || result == null || !result.activeInHierarchy ||
             gameManager == null || !gameManager.IsMatchOver) return;
-        result.SetActive(false);
         int chosen = TankDuelData.SelectRandomArena(ArenaScenes.Length);
         LoadArena(ArenaScenes[chosen], true);
     }
@@ -1583,13 +1582,23 @@ public partial class TankDuel : MonoBehaviour
         LoadArena(SceneManager.GetActiveScene().name, false);
     }
 
-    private void LoadArena(string scene, bool play)
+    private bool LoadArena(string scene, bool play)
     {
-        if (!DuelSceneTransition.TryBegin(scene, play)) return;
+        try
+        {
+            if (!DuelSceneTransition.TryBegin(scene, play,
+                () => SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single) != null))
+                return false;
+        }
+        catch (Exception error)
+        {
+            Debug.LogError($"Could not load duel arena '{scene}': {error}");
+            return false;
+        }
         SetMenuInput(false);
         if (canvas != null) canvas.gameObject.SetActive(false);
         Time.timeScale = 1f;
-        SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single);
+        return true;
     }
 
     private static void SetMenuInput(bool enabled)

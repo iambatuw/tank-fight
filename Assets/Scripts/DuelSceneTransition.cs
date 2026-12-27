@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 // A scene may consume its launch request once. Requests never survive a game restart.
@@ -15,13 +16,22 @@ public static class DuelSceneTransition
         startMatch = false;
     }
 
-    public static bool TryBegin(string scene, bool play)
+    public static bool TryBegin(string scene, bool play, Func<bool> requestLoad)
     {
         if (IsLoading || string.IsNullOrEmpty(scene)) return false;
         IsLoading = true;
         destination = scene;
         startMatch = play;
-        return true;
+        bool accepted = false;
+        try
+        {
+            accepted = requestLoad();
+            return accepted;
+        }
+        finally
+        {
+            if (!accepted) Reset();
+        }
     }
 
     public static bool ConsumeMatchStart(string scene)
