@@ -53,6 +53,8 @@ namespace Tanks.Complete
         };
 
         private const float PowerUpSearchRadius = 18f;
+        private static readonly float[] FiringRangeScales = { 1f, .7f };
+        private static readonly float[] CoverRadii = { 6f, 10f };
         private static readonly float[] SpotAngles = { 0f, 25f, -25f, 55f, -55f, 90f, -90f };
 
         private Profile m_P = Profiles[1];
@@ -80,7 +82,10 @@ namespace Tanks.Complete
         private float m_ThinkTimer, m_GoalTimer, m_CoverHold, m_CoverCooldown, m_OrbitFlipTimer;
         private bool m_WantCover;
         private int m_OrbitSign = 1;
-        private NavMeshPath m_Path;
+        private Vector3[] m_Path;
+        private NavMeshPath m_CandidatePath;
+        private Vector3[] m_CandidateCorners = new Vector3[16];
+        private int m_CandidateCornerCount;
         private int m_Corner;
         private PowerUp m_PowerUpTarget;
 
@@ -421,7 +426,7 @@ namespace Tanks.Complete
             ChooseFiringSpot();
         }
 
-        private void SetGoal(Goal goal, NavMeshPath path)
+        private void SetGoal(Goal goal, Vector3[] path)
         {
             if (goal != m_Goal) m_GoalTimer = 0f;
             m_Goal = goal;
@@ -441,17 +446,17 @@ namespace Tanks.Complete
             Vector3 fromEnemy = Flat(transform.position - enemy);
             fromEnemy = fromEnemy.sqrMagnitude > .01f ? fromEnemy.normalized : -Flat(m_Target.forward).normalized;
 
-            NavMeshPath best = null;
+            Vector3[] best = null;
             bool bestSees = false;
             float bestScore = float.MaxValue;
             foreach (float angle in SpotAngles)
             {
-                foreach (float rangeScale in new[] { 1f, .7f })
+                foreach (float rangeScale in FiringRangeScales)
                 {
                     float r = preferred * rangeScale;
                     Vector3 spot = enemy + Quaternion.AngleAxis(angle, Vector3.up) * fromEnemy * r;
                     if (!NavMesh.SamplePosition(spot, out var hit, 4f, NavMesh.AllAreas)) continue;
-                    if (!PathTo(hit.position, out var path, out float length)) continue;
+                    if (!PathTo(hit.position, out float length)) continue;
                     bool sees = ClearShot(hit.position, enemy);
                     float score = length + Mathf.Abs(FlatDist(hit.position, enemy) - preferred) * .3f;
                     if (sees) score -= 12f;
@@ -461,34 +466,34 @@ namespace Tanks.Complete
                     score += Random.Range(0f, 2.5f);
                     if (score >= bestScore) continue;
                     bestScore = score;
-                    best = path;
+                    best = CopyCandidateCorners();
                     bestSees = sees;
                 }
             }
             // No reachable spot sees the enemy: push towards it, the shot opens up on the way.
             if (!bestSees && NavMesh.SamplePosition(enemy, out var e, 3f, NavMesh.AllAreas) &&
-                PathTo(e.position, out var direct, out _))
-                best = direct;
+                PathTo(e.position, out _))
+                best = CopyCandidateCorners();
             SetGoal(Goal.Engage, best);
         }
 
         private bool TryFindCover()
         {
             Vector3 enemy = m_SeenPos;
-            NavMeshPath best = null;
+            Vector3[] best = null;
             float bestScore = float.MaxValue;
             for (int i = 0; i < 10; i++)
             {
                 Vector3 dir = Quaternion.AngleAxis(i * 36f + Random.Range(-10f, 10f), Vector3.up) * Vector3.forward;
-                foreach (float r in new[] { 6f, 10f })
+                foreach (float r in CoverRadii)
                 {
                     if (!NavMesh.SamplePosition(transform.position + dir * r, out var hit, 2f, NavMesh.AllAreas)) continue;
                     if (FlatDist(hit.position, enemy) < 8f || ClearShot(hit.position, enemy)) continue;
-                    if (!PathTo(hit.position, out var path, out float length) || length > 16f) continue;
+                    if (!PathTo(hit.position, out float length) || length > 16f) continue;
                     float score = length - FlatDist(hit.position, enemy) * .3f + Random.Range(0f, 2f);
                     if (score >= bestScore) continue;
                     bestScore = score;
-                    best = path;
+                    best = CopyCandidateCorners();
                 }
             }
             if (best == null) return false;
@@ -505,7 +510,7 @@ namespace Tanks.Complete
             bool brawling = enemyDist < 10f && m_HasLos && hp > .5f;
 
             PowerUp best = null;
-            NavMeshPath bestPath = null;
+            Vector3[] bestPath = null;
             float bestScore = float.MaxValue;
             var pickups = PowerUp.ActivePowerUps;
             for (int i = 0; i < pickups.Count; i++)
@@ -517,7 +522,7 @@ namespace Tanks.Complete
                 Vector3 at = pickup.transform.position;
                 if (FlatDist(at, transform.position) > PowerUpSearchRadius) continue;
                 if (!NavMesh.SamplePosition(at, out var hit, 2f, NavMesh.AllAreas) || FlatDist(hit.position, at) > 1f) continue;
-                if (!PathTo(hit.position, out var path, out float length) || length > PowerUpSearchRadius * 1.4f) continue;
+                if (!PathTo(hit.position, out float length) || length > PowerUpSearchRadius * 1.4f) continue;
                 if (brawling && !healing && length > 6f) continue;
                 // Don't race the enemy to a pickup it will clearly reach first.
                 if (m_Target != null && FlatDist(m_SeenPos, at) < length * .6f && !healing) continue;
@@ -525,7 +530,7 @@ namespace Tanks.Complete
                 if (score >= bestScore) continue;
                 bestScore = score;
                 best = pickup;
-                bestPath = path;
+                bestPath = CopyCandidateCorners();
             }
             if (best == null) return false;
             m_PowerUpTarget = best;
@@ -563,7 +568,7 @@ namespace Tanks.Complete
             // where the route goes next
             Vector3 moveDir = Vector3.zero;
             float remaining = 0f;
-            var corners = m_Path?.corners;
+            var corners = m_Path;
             if (corners != null)
             {
                 while (m_Corner < corners.Length && FlatDist(pos, corners[m_Corner]) < 1.2f) m_Corner++;
@@ -791,16 +796,37 @@ namespace Tanks.Complete
 
         // ---------------------------------------------------------------- helpers
 
-        private bool PathTo(Vector3 destination, out NavMeshPath path, out float length)
+        private bool PathTo(Vector3 destination, out float length)
         {
-            path = new NavMeshPath();
             length = 0f;
-            if (!NavMesh.SamplePosition(transform.position, out var start, 3f, NavMesh.AllAreas) ||
-                !NavMesh.CalculatePath(start.position, destination, NavMesh.AllAreas, path) ||
-                path.status != NavMeshPathStatus.PathComplete || path.corners.Length < 2)
+            if (!NavMesh.SamplePosition(transform.position, out var start, 3f, NavMesh.AllAreas))
                 return false;
-            for (int i = 1; i < path.corners.Length; i++) length += Vector3.Distance(path.corners[i - 1], path.corners[i]);
+
+            m_CandidatePath ??= new NavMeshPath();
+            if (!NavMesh.CalculatePath(start.position, destination, NavMesh.AllAreas, m_CandidatePath) ||
+                m_CandidatePath.status != NavMeshPathStatus.PathComplete)
+                return false;
+
+            m_CandidateCornerCount = m_CandidatePath.GetCornersNonAlloc(m_CandidateCorners);
+            while (m_CandidateCornerCount >= m_CandidateCorners.Length)
+            {
+                // A full buffer may mean the path was truncated. Retry with room to spare.
+                System.Array.Resize(ref m_CandidateCorners, m_CandidateCorners.Length * 2);
+                m_CandidateCornerCount = m_CandidatePath.GetCornersNonAlloc(m_CandidateCorners);
+            }
+            if (m_CandidateCornerCount < 2) return false;
+
+            for (int i = 1; i < m_CandidateCornerCount; i++)
+                length += Vector3.Distance(m_CandidateCorners[i - 1], m_CandidateCorners[i]);
             return true;
+        }
+
+        private Vector3[] CopyCandidateCorners()
+        {
+            // Later candidate searches must not overwrite the route used by steering.
+            var corners = new Vector3[m_CandidateCornerCount];
+            System.Array.Copy(m_CandidateCorners, corners, corners.Length);
+            return corners;
         }
 
         private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
