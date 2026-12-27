@@ -212,9 +212,6 @@ namespace Tanks.Complete
 
         void StartGame()
         {
-            // When starting the game, we disable the Start Menu
-            m_StartMenuRoot.gameObject.SetActive(false);
-
             // PlayerData is a structure that allow to pass info between the menu and the GameManager
             List<GameManager.PlayerData> playerData = new List<GameManager.PlayerData>();
             foreach (var slot in m_PlayerSlots)
@@ -232,6 +229,9 @@ namespace Tanks.Complete
             }
 
             m_GameManager.StartGame(playerData.ToArray());
+            if (!m_GameManager.HasStarted) return;
+
+            m_StartMenuRoot.gameObject.SetActive(false);
 
             //Destroy all the preview tanks
             foreach (var slot in m_PlayerSlots)

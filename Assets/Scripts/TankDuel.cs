@@ -1438,6 +1438,8 @@ public partial class TankDuel : MonoBehaviour
             isStartingMatch = false;
             DuelSceneTransition.Complete(gameObject.scene.name);
             ShowMainMenu();
+            ShowToast(UiCopy("Maç başlatılamadı", "Could not start match"),
+                UiCopy("MAÇ", "MATCH"));
             return;
         }
 

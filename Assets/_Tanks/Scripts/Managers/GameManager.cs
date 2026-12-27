@@ -190,6 +190,13 @@ namespace Tanks.Complete
                 return;
             }
 
+            for (int i = 0; i < playerData.Length; i++)
+            {
+                if (playerData[i] != null) continue;
+                Debug.LogError($"Cannot start match: missing player data for player {i + 1}.");
+                return;
+            }
+
             EnsureCameraControl();
             EnsureTitleText();
             if (m_CameraControl == null || m_TitleText == null)
@@ -238,7 +245,7 @@ namespace Tanks.Complete
                     return;
                 }
                 var fallback = i == 0 ? m_Tank1Prefab : i == 1 ? m_Tank2Prefab : m_Tank1Prefab;
-                var prefab = playerData[i]?.UsedPrefab != null ? playerData[i].UsedPrefab : fallback;
+                var prefab = playerData[i].UsedPrefab != null ? playerData[i].UsedPrefab : fallback;
                 if (prefab == null || prefab.GetComponent<TankMovement>() == null ||
                     prefab.GetComponent<TankShooting>() == null || prefab.GetComponent<TankHealth>() == null)
                 {
