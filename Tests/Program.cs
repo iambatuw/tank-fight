@@ -5,6 +5,8 @@ var checks = new (string name, Action run)[]
     ("Sahne dosyaları", ProjectChecks.CheckScenes),
     ("Kontrol tuşları", ProjectChecks.CheckControls),
     ("Kar sürüşü ve frenleme", SnowTractionChecks.Run),
+    ("Altın ve garaj kayıtları", ProgressChecks.CheckGarage),
+    ("Maç geçmişi", ProgressChecks.CheckMatchHistory),
     ("Arena sırası", DuelArenaDrawChecks.Run),
     ("Maç ve menü geçişleri", DuelSceneTransitionChecks.Run)
 };

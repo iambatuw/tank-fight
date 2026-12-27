@@ -128,7 +128,7 @@ Depo kökünde .NET 8 SDK ile aşağıdaki komutu çalıştırın.
 dotnet run --project Tests/TankDuel.Checks.csproj
 ```
 
-Komut oyun kodunu güncel kaynaklardan derler. Sahne dosyalarını, iki oyuncunun varsayılan tuşlarını, karda sürüşü, arena sırasını ve maç geçişlerini kontrol eder. Bağımlılık olarak depodaki `Build/TankDuel_Data/Managed` klasörünü okur. Windows oyun dosyalarını ve oyuncu kayıtlarını değiştirmez. Bir kontrol başarısız olursa diğerlerini de çalıştırır ve hata koduyla çıkar.
+Komut oyun kodunu güncel kaynaklardan derler. Sahne dosyalarını, iki oyuncunun varsayılan tuşlarını, karda sürüşü, arena sırasını ve maç geçişlerini kontrol eder. Altın, garaj ve maç geçmişi testleri bellekte tutulan geçici kayıtlarla çalışır. Bağımlılık olarak depodaki `Build/TankDuel_Data/Managed` klasörünü okur. Windows oyun dosyalarını ve oyuncu kayıtlarını değiştirmez. Bir kontrol başarısız olursa diğerlerini de çalıştırır ve hata koduyla çıkar.
 
 Unity içinde **Tank Duel → Tests** menüsünden sürüş, arena sırası ve geçiş kontrolleri ayrı ayrı çalıştırılabilir. Fizik, görüntü, ses ve gerçek cihaz girdileri ayrıca Play Mode'da sınanmalıdır.
 

@@ -252,23 +252,19 @@ public static class TankDuelData
 
     public static int Coins
     {
-        get
-        {
-            if (PlayerPrefs.GetInt("TankDuel.CoinsInitialized", 0) == 0)
-            {
-                PlayerPrefs.SetInt("TankDuel.CoinsInitialized", 1);
-                PlayerPrefs.SetInt("TankDuel.Coins", 0);
-                PlayerPrefs.Save();
-                return 0;
-            }
-            return PlayerPrefs.GetInt("TankDuel.Coins", 0);
-        }
+        get => Mathf.Max(0, PlayerPrefs.GetInt("TankDuel.Coins", 0));
         set
         {
-            PlayerPrefs.SetInt("TankDuel.CoinsInitialized", 1);
-            PlayerPrefs.SetInt("TankDuel.Coins", Mathf.Max(0, value));
+            SetBalance(value);
             PlayerPrefs.Save();
         }
+    }
+
+    private static void SetBalance(int value)
+    {
+        // Older builds expect the marker. A missing marker must never erase an existing balance.
+        PlayerPrefs.SetInt("TankDuel.CoinsInitialized", 1);
+        PlayerPrefs.SetInt("TankDuel.Coins", Mathf.Max(0, value));
     }
 
     public static void AddCoins(int amount)
@@ -295,7 +291,7 @@ public static class TankDuelData
         int balance = Coins;
         if (price < 0 || balance < price) return false;
 
-        PlayerPrefs.SetInt("TankDuel.Coins", balance - price);
+        SetBalance(balance - price);
         PlayerPrefs.SetInt("TankDuel.UnlockedTank_" + index, 1);
         PlayerPrefs.Save();
         return true;
@@ -305,7 +301,7 @@ public static class TankDuelData
     {
         get
         {
-            int idx = Mathf.Clamp(PlayerPrefs.GetInt("TankDuel.P1Tank", 0), 0, TankDuel.Archetypes.Length - 1);
+            int idx = PlayerPrefs.GetInt("TankDuel.P1Tank", 0);
             return IsTankUnlocked(idx) ? idx : 0;
         }
         set
@@ -322,7 +318,7 @@ public static class TankDuelData
     {
         get
         {
-            int idx = Mathf.Clamp(PlayerPrefs.GetInt("TankDuel.P2Tank", 0), 0, TankDuel.Archetypes.Length - 1);
+            int idx = PlayerPrefs.GetInt("TankDuel.P2Tank", 0);
             return IsTankUnlocked(idx) ? idx : 0;
         }
         set
