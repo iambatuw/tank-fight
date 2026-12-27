@@ -1486,6 +1486,13 @@ public partial class TankDuel : MonoBehaviour
         }
     }
 
+    private void OnApplicationFocus(bool hasFocus)
+    {
+        // Keep the pause menu open until the player explicitly resumes.
+        if (!hasFocus && !paused)
+            SetPaused(true);
+    }
+
     private void SetPaused(bool value)
     {
         if (!started || gameManager == null || (value && gameManager.IsMatchOver) ||
